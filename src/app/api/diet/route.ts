@@ -25,8 +25,20 @@ export async function GET(request: Request) {
       )
       .order("created_at", { ascending: false });
 
-    if (athleteId) {
-      plansQuery = plansQuery.eq("athlete_id", athleteId);
+    let targetAthleteId = athleteId;
+    if (ctx.profile.role === "ATHLETE") {
+      const { data: ownAthlete } = await ctx.supabase
+        .from("athletes")
+        .select("id")
+        .eq("profile_id", ctx.userId)
+        .maybeSingle();
+      if (ownAthlete) {
+        targetAthleteId = ownAthlete.id;
+      }
+    }
+
+    if (targetAthleteId) {
+      plansQuery = plansQuery.eq("athlete_id", targetAthleteId);
     }
 
     const { data: plans, error } = await plansQuery;

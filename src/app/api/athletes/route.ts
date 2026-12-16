@@ -128,10 +128,30 @@ export async function POST(request: Request) {
       );
     }
 
+    // Auto-link profile_id if a Google user with matching contact_email already exists
+    let resolvedProfileId = parsed.data.profile_id ?? null;
+    if (!resolvedProfileId && parsed.data.contact_email) {
+      try {
+        const adminClient = createServiceRoleClient();
+        const { data: matchedProfile } = await adminClient
+          .from("profiles")
+          .select("id")
+          .eq("email", parsed.data.contact_email.trim().toLowerCase())
+          .eq("role", "ATHLETE")
+          .maybeSingle();
+        if (matchedProfile) {
+          resolvedProfileId = matchedProfile.id;
+        }
+      } catch {
+        // Ignore if service role unavailable
+      }
+    }
+
     const { data: athlete, error } = await ctx.supabase
       .from("athletes")
       .insert({
         ...parsed.data,
+        profile_id: resolvedProfileId,
         created_by: ctx.userId,
       })
       .select()

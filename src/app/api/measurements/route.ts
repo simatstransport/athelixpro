@@ -77,16 +77,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    // Sync latest weight to athlete profile if coach/admin
-    if (ctx.profile.role !== "ATHLETE") {
-      await ctx.supabase
-        .from("athletes")
-        .update({
-          current_weight_kg: parsed.data.weight_kg,
-          ...(parsed.data.height_cm ? { height_cm: parsed.data.height_cm } : {}),
-        })
-        .eq("id", parsed.data.athlete_id);
-    }
+    // Sync latest weight to athlete profile
+    await ctx.supabase
+      .from("athletes")
+      .update({
+        current_weight_kg: parsed.data.weight_kg,
+        ...(parsed.data.height_cm ? { height_cm: parsed.data.height_cm } : {}),
+      })
+      .eq("id", parsed.data.athlete_id);
 
     return NextResponse.json({ measurement }, { status: 201 });
   } catch (err) {
