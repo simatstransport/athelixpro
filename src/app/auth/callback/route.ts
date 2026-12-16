@@ -8,8 +8,22 @@ const ADMIN_ROLES: UserRole[] = [
   "AUTHORIZED_HEALTHCARE_PROFESSIONAL",
 ];
 
+function resolvePublicOrigin(request: Request): string {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+  if (forwardedHost && !forwardedHost.startsWith("localhost")) {
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (appUrl && !appUrl.includes("localhost")) {
+    return appUrl;
+  }
+  return new URL(request.url).origin;
+}
+
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = resolvePublicOrigin(request);
   const code = searchParams.get("code");
   const next = searchParams.get("next");
 
