@@ -242,40 +242,52 @@ export async function POST(request: Request) {
         .single();
 
       if (createdMeal && Array.isArray(meal.items) && meal.items.length > 0) {
-        await ctx.supabase.from("meal_food_items").insert(
-          meal.items.map(
-              (
-              it: {
-                foodId?: string;
-                foodName?: string;
-                quantity: number;
-                quantityGrams?: number;
-                unit: string;
-                calories: number;
-                protein: number;
-                carbs: number;
-                fat: number;
-                costInr: number;
-                preparationNotes?: string;
-              },
-              idx: number
-            ) => ({
-              meal_id: createdMeal.id,
-              food_id: it.foodId ?? null,
-              custom_food_name: it.foodName ?? null,
-              quantity: it.quantity,
-              quantity_grams: it.quantityGrams ?? it.quantity,
-              unit: it.unit,
-              calories_kcal: it.calories,
-              protein_g: it.protein,
-              carbs_g: it.carbs,
-              fat_g: it.fat,
-              estimated_cost_inr: it.costInr,
-              preparation_notes: it.preparationNotes ?? "",
-              sort_order: idx + 1,
-            })
-          )
+        const rowsWithGrams = meal.items.map(
+          (
+            it: {
+              foodId?: string;
+              foodName?: string;
+              quantity: number;
+              quantityGrams?: number;
+              unit: string;
+              calories: number;
+              protein: number;
+              carbs: number;
+              fat: number;
+              costInr: number;
+              preparationNotes?: string;
+            },
+            idx: number
+          ) => ({
+            meal_id: createdMeal.id,
+            food_id: it.foodId ?? null,
+            custom_food_name: it.foodName ?? null,
+            quantity: it.quantity,
+            quantity_grams: it.quantityGrams ?? it.quantity,
+            unit: it.unit,
+            calories_kcal: it.calories,
+            protein_g: it.protein,
+            carbs_g: it.carbs,
+            fat_g: it.fat,
+            estimated_cost_inr: it.costInr,
+            preparation_notes: it.preparationNotes ?? "",
+            sort_order: idx + 1,
+          })
         );
+
+        const { error: itemErr } = await ctx.supabase
+          .from("meal_food_items")
+          .insert(rowsWithGrams);
+
+        if (itemErr) {
+          const rowsWithoutGrams = rowsWithGrams.map(
+            (row: Record<string, unknown>) => {
+              const { quantity_grams: _q, ...rest } = row;
+              return rest;
+            }
+          );
+          await ctx.supabase.from("meal_food_items").insert(rowsWithoutGrams);
+        }
       }
     }
 
