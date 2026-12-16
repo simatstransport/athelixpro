@@ -23,6 +23,7 @@ import {
   SkeletonCard,
 } from "@/components/shared/ui";
 import { calculateAge, formatCurrencyINR } from "@/lib/utils";
+import { AdminAssessmentsPanel } from "@/components/athletes/AdminAssessmentsPanel";
 
 const INITIAL_FORM = {
   full_name: "",
@@ -51,6 +52,7 @@ const INITIAL_FORM = {
 
 export default function AdminAthletesPage() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [viewTab, setViewTab] = useState<"ROSTER" | "ASSESSMENTS">("ROSTER");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -132,11 +134,30 @@ export default function AdminAthletesPage() {
             configurations.
           </p>
         </div>
-        <Button onClick={() => setModalOpen(true)}>
-          <Plus className="w-4 h-4" />
-          Add Athlete
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={viewTab === "ROSTER" ? "primary" : "secondary"}
+            onClick={() => setViewTab("ROSTER")}
+          >
+            Athlete Roster
+          </Button>
+          <Button
+            variant={viewTab === "ASSESSMENTS" ? "primary" : "secondary"}
+            onClick={() => setViewTab("ASSESSMENTS")}
+          >
+            Assessments &amp; Onboarding
+          </Button>
+          <Button onClick={() => setModalOpen(true)}>
+            <Plus className="w-4 h-4" />
+            Add Athlete
+          </Button>
+        </div>
       </div>
+
+      {viewTab === "ASSESSMENTS" ? (
+        <AdminAssessmentsPanel />
+      ) : (
+        <>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -452,6 +473,8 @@ export default function AdminAthletesPage() {
           </div>
         </form>
       </Modal>
+        </>
+      )}
     </div>
   );
 }

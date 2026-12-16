@@ -19,6 +19,11 @@ import {
   getMondayToSundayBounds,
   getPreviousCompletedWeekBounds,
 } from "../lib/calculations/medicine-report";
+import {
+  computeFitnessAssessment,
+  computeOnboardingCompletionPct,
+  getMissingFieldsForProgramme,
+} from "../lib/calculations/onboarding";
 import type { Exercise, FoodItem } from "../types/database";
 
 const SAMPLE_FOODS: FoodItem[] = [
@@ -327,4 +332,47 @@ test("Medicine Tracker: Monday-to-Sunday bounds and weekly adherence calculation
   assert.equal(report.pendingCount, 1);
   assert.equal(report.adherencePct, 50);
   assert.equal(report.dailyHistory.length, 7);
+});
+
+test("Client Onboarding: Programme-specific missing field detection & BMI/Assessment", () => {
+  const incompleteAthlete = {
+    id: "a1",
+    full_name: "Arjun",
+    date_of_birth: null,
+    sex: "MALE" as const,
+    height_cm: null,
+    current_weight_kg: 72,
+    fitness_experience: "BEGINNER" as const,
+    activity_level: "MODERATE" as const,
+    fitness_goal: "FAT_LOSS" as const,
+    food_preference: "NON_VEGETARIAN",
+    daily_food_budget_inr: 250,
+    workout_location: "GYM",
+    training_days_per_week: 5,
+  };
+
+  const progressMissing = getMissingFieldsForProgramme(
+    incompleteAthlete,
+    "PROGRESS"
+  );
+  assert.deepEqual(progressMissing, ["height_cm"]);
+
+  const dietMissing = getMissingFieldsForProgramme(incompleteAthlete, "DIET");
+  assert.ok(dietMissing.includes("date_of_birth"));
+  assert.ok(dietMissing.includes("height_cm"));
+
+  const completeAthlete = {
+    ...incompleteAthlete,
+    date_of_birth: "2000-01-15",
+    height_cm: 175,
+  };
+  assert.equal(
+    getMissingFieldsForProgramme(completeAthlete, "DIET").length,
+    0
+  );
+  assert.equal(computeOnboardingCompletionPct(completeAthlete), 100);
+
+  const assessment = computeFitnessAssessment(completeAthlete);
+  assert.equal(assessment.bmi, 23.5);
+  assert.ok(assessment.targets && assessment.targets.targetCalories > 0);
 });

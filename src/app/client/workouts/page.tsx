@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Dumbbell } from "lucide-react";
 import { Card, Button, Badge, EmptyState } from "@/components/shared/ui";
+import { ProgrammeCompletionGate } from "@/components/onboarding/ProgrammeCompletionGate";
 
 interface Assignment {
   id: string;
@@ -117,7 +118,8 @@ export default function ClientWorkoutsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ProgrammeCompletionGate programme="WORKOUT" title="Workout Plan">
+      <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">My Daily Workout</h1>
         <p className="text-xs text-[#90949E]">
@@ -268,6 +270,7 @@ export default function ClientWorkoutsPage() {
           )}
         </>
       )}
-    </div>
+      </div>
+    </ProgrammeCompletionGate>
   );
 }

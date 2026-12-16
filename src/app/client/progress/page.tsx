@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import type { BodyMeasurement } from "@/types/database";
 import { Card, Button, Input } from "@/components/shared/ui";
+import { ProgrammeCompletionGate } from "@/components/onboarding/ProgrammeCompletionGate";
 import { formatDate } from "@/lib/utils";
 
 export default function ClientProgressPage() {
@@ -70,7 +71,8 @@ export default function ClientProgressPage() {
   }));
 
   return (
-    <div className="space-y-5">
+    <ProgrammeCompletionGate programme="PROGRESS" title="Fitness Progress Tracking">
+      <div className="space-y-5">
       <h1 className="text-xl font-bold tracking-tight">My Body Progress</h1>
 
       <Card>
@@ -139,6 +141,7 @@ export default function ClientProgressPage() {
           </Button>
         </form>
       </Card>
-    </div>
+      </div>
+    </ProgrammeCompletionGate>
   );
 }

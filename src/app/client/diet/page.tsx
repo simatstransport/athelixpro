@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, Droplets, Utensils } from "lucide-react";
 import { Card, Button, Badge, EmptyState } from "@/components/shared/ui";
 import { AiDietAssistant } from "@/components/diet/AiDietAssistant";
+import { ProgrammeCompletionGate } from "@/components/onboarding/ProgrammeCompletionGate";
 
 interface MealFoodItem {
   id: string;
@@ -105,7 +106,8 @@ export default function ClientDietPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <ProgrammeCompletionGate programme="DIET" title="Diet Plan">
+      <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight">My Daily Diet</h1>
@@ -239,6 +241,7 @@ export default function ClientDietPage() {
       )}
 
       <AiDietAssistant />
-    </div>
+      </div>
+    </ProgrammeCompletionGate>
   );
 }

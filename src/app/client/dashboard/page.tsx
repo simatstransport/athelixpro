@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/permissions/guards";
 import { Card, StatCard, Badge } from "@/components/shared/ui";
+import { WelcomeAssessmentBanner } from "@/components/onboarding/WelcomeAssessmentBanner";
+import { computeOnboardingCompletionPct, type OnboardingAthleteSnapshot } from "@/lib/calculations/onboarding";
 import { Utensils, Dumbbell, Scale, Calendar, ArrowRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -56,8 +58,19 @@ export default async function ClientDashboardPage() {
         .limit(3),
     ]);
 
+  const completionPct = computeOnboardingCompletionPct(
+    athlete as OnboardingAthleteSnapshot
+  );
+
   return (
     <div className="space-y-6">
+      <WelcomeAssessmentBanner
+        initialStatus={athlete.onboarding_status ?? "NOT_STARTED"}
+        assessmentStatus={athlete.assessment_status ?? "PENDING_REVIEW"}
+        updateNotes={athlete.admin_update_request_notes}
+        completionPct={completionPct}
+      />
+
       <div>
         <h1 className="text-2xl font-bold tracking-tight">
           Ready to train, {athlete.full_name.split(" ")[0]}
