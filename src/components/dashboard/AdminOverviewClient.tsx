@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -78,6 +78,11 @@ export function AdminOverviewClient({
   const [range, setRange] = useState<"7" | "30" | "90" | "custom">("30");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const activeAthletes = athletes.filter((a) => !a.is_archived);
   const weights = activeAthletes
@@ -310,7 +315,9 @@ export function AdminOverviewClient({
             <Badge variant="lime">{weightChartData.length} data points</Badge>
           </div>
 
-          {weightChartData.length === 0 ? (
+          {!mounted ? (
+            <div className="h-64 w-full rounded-xl bg-[#191C22] animate-pulse" />
+          ) : weightChartData.length === 0 ? (
             <EmptyState
               icon={TrendingUp}
               title="No measurement data in range"
@@ -362,22 +369,26 @@ export function AdminOverviewClient({
             </p>
           </div>
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={adherenceSummary}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#272B32" />
-                <XAxis dataKey="status" stroke="#90949E" fontSize={11} />
-                <YAxis stroke="#90949E" fontSize={11} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#121419",
-                    borderColor: "#272B32",
-                    borderRadius: "12px",
-                    color: "#fff",
-                  }}
-                />
-                <Bar dataKey="count" fill="#C6FF45" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {mounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={adherenceSummary}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#272B32" />
+                  <XAxis dataKey="status" stroke="#90949E" fontSize={11} />
+                  <YAxis stroke="#90949E" fontSize={11} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#121419",
+                      borderColor: "#272B32",
+                      borderRadius: "12px",
+                      color: "#fff",
+                    }}
+                  />
+                  <Bar dataKey="count" fill="#C6FF45" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full w-full rounded-xl bg-[#191C22] animate-pulse" />
+            )}
           </div>
         </Card>
       </div>
@@ -445,7 +456,9 @@ export function AdminOverviewClient({
                       {apt.title}
                     </p>
                     <p className="text-xs text-[#90949E]">
-                      {new Date(apt.scheduled_at).toLocaleString("en-IN")}
+                      {new Date(apt.scheduled_at).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                      })}
                     </p>
                   </div>
                   <Badge variant="lime">{apt.appointment_type}</Badge>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/permissions/guards";
-import { Card, StatCard, Badge } from "@/components/shared/ui";
+import { Card, Badge } from "@/components/shared/ui";
 import { WelcomeAssessmentBanner } from "@/components/onboarding/WelcomeAssessmentBanner";
 import { computeOnboardingCompletionPct, type OnboardingAthleteSnapshot } from "@/lib/calculations/onboarding";
 import { Utensils, Dumbbell, Scale, Calendar, ArrowRight } from "lucide-react";
@@ -82,20 +82,41 @@ export default async function ClientDashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <StatCard
-          label="Current Weight"
-          value={
-            athlete.current_weight_kg ? `${athlete.current_weight_kg} kg` : "—"
-          }
-          icon={Scale}
-          accent
-        />
-        <StatCard
-          label="Training Split"
-          value={`${athlete.training_days_per_week} days/wk`}
-          sublabel={`${athlete.session_duration_min} min/session`}
-          icon={Dumbbell}
-        />
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-[#90949E]">
+                Current Weight
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight text-[#C6FF45]">
+                {athlete.current_weight_kg
+                  ? `${athlete.current_weight_kg} kg`
+                  : "—"}
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-[#191C22] border border-[#272B32] flex items-center justify-center text-[#C6FF45] shrink-0">
+              <Scale className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-[#90949E]">
+                Training Split
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight text-white">
+                {athlete.training_days_per_week} days/wk
+              </p>
+              <p className="mt-1 text-xs text-[#90949E]">
+                {athlete.session_duration_min} min/session
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-[#191C22] border border-[#272B32] flex items-center justify-center text-[#C6FF45] shrink-0">
+              <Dumbbell className="w-5 h-5" />
+            </div>
+          </div>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -177,7 +198,9 @@ export default async function ClientDashboardPage() {
                 <div>
                   <p className="font-medium text-white">{apt.title}</p>
                   <p className="text-[#90949E]">
-                    {new Date(apt.scheduled_at).toLocaleString("en-IN")}
+                    {new Date(apt.scheduled_at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
                   </p>
                 </div>
                 <Badge>{apt.appointment_type}</Badge>
