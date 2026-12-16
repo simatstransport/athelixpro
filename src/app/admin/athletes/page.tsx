@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Utensils,
   Dumbbell,
+  Trash2,
 } from "lucide-react";
 import type { Athlete } from "@/types/database";
 import {
@@ -57,6 +58,8 @@ export default function AdminAthletesPage() {
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Athlete | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -109,6 +112,22 @@ export default function AdminAthletesPage() {
       body: JSON.stringify({ is_archived: !athlete.is_archived }),
     });
     await loadAthletes();
+  }
+
+  async function handleDeleteAthlete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/athletes/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setDeleteTarget(null);
+        await loadAthletes();
+      }
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const filtered = athletes.filter((a) => {
@@ -259,6 +278,13 @@ export default function AdminAthletesPage() {
                       title={athlete.is_archived ? "Unarchive" : "Archive"}
                     >
                       <Archive className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setDeleteTarget(athlete)}
+                      className="p-2 rounded-lg bg-[#191C22] text-[#90949E] hover:text-red-400 cursor-pointer"
+                      title="Delete Athlete & Account"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                   <Link
@@ -472,6 +498,42 @@ export default function AdminAthletesPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Delete Athlete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Athlete &amp; Account"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[#90949E] leading-relaxed">
+            Are you sure you want to permanently delete{" "}
+            <strong className="text-white">{deleteTarget?.full_name}</strong>?
+            This will erase all their database records (diet plans, workouts,
+            measurements, medicine logs, AI chats) and delete their Google
+            authentication account so any future login starts completely fresh.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              loading={deleting}
+              onClick={handleDeleteAthlete}
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete Permanently
+            </Button>
+          </div>
+        </div>
       </Modal>
         </>
       )}
