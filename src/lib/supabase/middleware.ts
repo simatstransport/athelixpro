@@ -8,6 +8,23 @@ const ADMIN_ROLES: UserRole[] = [
   "AUTHORIZED_HEALTHCARE_PROFESSIONAL",
 ];
 
+function buildRedirectUrl(request: NextRequest, path: string): URL {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+  if (forwardedHost && !forwardedHost.startsWith("localhost")) {
+    return new URL(path, `${forwardedProto}://${forwardedHost}`);
+  }
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (appUrl && !appUrl.includes("localhost")) {
+    return new URL(path, appUrl);
+  }
+  const url = request.nextUrl.clone();
+  const [pathnameOnly, query] = path.split("?");
+  url.pathname = pathnameOnly;
+  url.search = query ? `?${query}` : "";
+  return url;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -42,13 +59,12 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAdminRoute = pathname.startsWith("/admin");
   const isClientRoute = pathname.startsWith("/client");
-  const isLoginRoute = pathname === "/login";
+  const isLoginRoute = pathname === "/login" || pathname === "/";
 
   if (!user && (isAdminRoute || isClientRoute)) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/login";
-    redirectUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(redirectUrl);
+    return NextResponse.redirect(
+      buildRedirectUrl(request, `/login?next=${encodeURIComponent(pathname)}`)
+    );
   }
 
   if (user && (isAdminRoute || isClientRoute || isLoginRoute)) {
@@ -62,30 +78,26 @@ export async function updateSession(request: NextRequest) {
     const isActive = profile?.is_active ?? true;
 
     if (!isActive && !isLoginRoute) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/login";
-      redirectUrl.searchParams.set("error", "account_disabled");
-      return NextResponse.redirect(redirectUrl);
+      return NextResponse.redirect(
+        buildRedirectUrl(request, "/login?error=account_disabled")
+      );
     }
 
     if (isLoginRoute) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = ADMIN_ROLES.includes(role)
-        ? "/admin/dashboard"
-        : "/client/dashboard";
-      return NextResponse.redirect(redirectUrl);
+      return NextResponse.redirect(
+        buildRedirectUrl(
+          request,
+          ADMIN_ROLES.includes(role) ? "/admin/dashboard" : "/client/dashboard"
+        )
+      );
     }
 
     if (isAdminRoute && !ADMIN_ROLES.includes(role)) {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/client/dashboard";
-      return NextResponse.redirect(redirectUrl);
+      return NextResponse.redirect(buildRedirectUrl(request, "/client/dashboard"));
     }
 
     if (isClientRoute && role !== "ATHLETE") {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = "/admin/dashboard";
-      return NextResponse.redirect(redirectUrl);
+      return NextResponse.redirect(buildRedirectUrl(request, "/admin/dashboard"));
     }
   }
 

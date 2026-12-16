@@ -79,7 +79,7 @@ CREATE OR REPLACE FUNCTION public.protect_profile_role()
 RETURNS TRIGGER AS $$
 BEGIN
   IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.is_active IS DISTINCT FROM OLD.is_active) THEN
-    IF NOT public.is_super_admin() THEN
+    IF auth.uid() IS NOT NULL AND NOT public.is_super_admin() THEN
       RAISE EXCEPTION 'Forbidden: Only SUPER_ADMIN can modify user roles or activation status.';
     END IF;
   END IF;
