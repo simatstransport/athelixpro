@@ -24,7 +24,7 @@ export function AiDietAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [enabled, setEnabled] = useState(true);
   const [usedToday, setUsedToday] = useState(0);
-  const [dailyLimit, setDailyLimit] = useState(25);
+  const [dailyLimit, setDailyLimit] = useState(500);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -39,7 +39,7 @@ export function AiDietAssistant() {
       if (res.ok) {
         setEnabled(data.enabled ?? true);
         setUsedToday(data.usedToday ?? 0);
-        setDailyLimit(data.dailyLimit ?? 25);
+        setDailyLimit(data.dailyLimit ?? 500);
         setMessages(data.messages ?? []);
       }
     } finally {

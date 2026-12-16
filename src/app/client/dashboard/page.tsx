@@ -73,11 +73,11 @@ export default async function ClientDashboardPage() {
 
       <div>
         <h1 className="text-2xl font-bold tracking-tight">
-          Ready to train, {athlete.full_name.split(" ")[0]}
+          Ready to train, {(athlete.full_name || "Athlete").split(" ")[0]}
         </h1>
         <p className="text-xs text-[#90949E] mt-0.5">
-          Goal: {athlete.fitness_goal.replace(/_/g, " ")} &bull;{" "}
-          {athlete.food_preference.replace(/_/g, " ")}
+          Goal: {(athlete.fitness_goal ?? "GENERAL_FITNESS").replace(/_/g, " ")} &bull;{" "}
+          {(athlete.food_preference ?? "NON_VEGETARIAN").replace(/_/g, " ")}
         </p>
       </div>
 

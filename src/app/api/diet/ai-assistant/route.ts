@@ -61,7 +61,7 @@ export async function GET() {
     if (!athlete) {
       return NextResponse.json({
         enabled: settings?.is_enabled ?? true,
-        dailyLimit: settings?.daily_message_limit ?? 25,
+        dailyLimit: settings?.daily_message_limit ?? 500,
         usedToday: 0,
         conversationId: null,
         messages: [],
@@ -106,7 +106,7 @@ export async function GET() {
 
     return NextResponse.json({
       enabled: settings?.is_enabled ?? true,
-      dailyLimit: settings?.daily_message_limit ?? 25,
+      dailyLimit: settings?.daily_message_limit ?? 500,
       usedToday: usedToday ?? 0,
       conversationId: conv?.id ?? null,
       messages,
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const dailyLimit = settings?.daily_message_limit ?? 25;
+    const dailyLimit = settings?.daily_message_limit ?? 500;
     const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
     const { count: usedToday } = await ctx.supabase
       .from("ai_diet_messages")
@@ -317,21 +317,54 @@ ATHLETE QUESTION:
 ${parsed.data.message}`;
 
     const ai = new GoogleGenAI({ apiKey });
-    const modelName = settings?.model_name || "gemini-2.5-flash";
+    const freeTierModels = [
+      ...(settings?.model_name &&
+      settings.model_name !== "gemini-2.5-flash" &&
+      settings.model_name !== "gemini-2.5-flash-lite" &&
+      settings.model_name !== "gemini-2.0-flash"
+        ? [settings.model_name]
+        : []),
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
+      "gemini-3.6-flash",
+      "gemini-3.7-flash",
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
+      "gemma-4-31b-it",
+      "gemma-4-26b-a4b-it",
+    ];
+    const uniqueModels = Array.from(new Set(freeTierModels));
 
     try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTIONS,
-          temperature: 0.4,
-        },
-      });
+      let replyText = "";
+      let lastModelError: unknown = null;
 
-      const replyText =
-        response.text?.trim() ||
-        "I could not generate a response right now. Please try rephrasing your nutrition question.";
+      for (const modelName of uniqueModels) {
+        try {
+          const isGemma = modelName.startsWith("gemma");
+          const response = await ai.models.generateContent({
+            model: modelName,
+            contents: isGemma ? `${SYSTEM_INSTRUCTIONS}\n\n${prompt}` : prompt,
+            config: isGemma
+              ? { temperature: 0.4 }
+              : {
+                  systemInstruction: SYSTEM_INSTRUCTIONS,
+                  temperature: 0.4,
+                },
+          });
+          const candidate = response.text?.trim();
+          if (candidate) {
+            replyText = candidate;
+            break;
+          }
+        } catch (modelErr) {
+          lastModelError = modelErr;
+        }
+      }
+
+      if (!replyText) {
+        throw lastModelError ?? new Error("All free-tier Gemini models failed.");
+      }
 
       const { data: savedReply } = await ctx.supabase
         .from("ai_diet_messages")

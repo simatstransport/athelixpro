@@ -6,7 +6,7 @@ import { Card, Button, Input, Badge } from "@/components/shared/ui";
 
 export function AdminAiSettingsPanel() {
   const [isEnabled, setIsEnabled] = useState(true);
-  const [dailyLimit, setDailyLimit] = useState(25);
+  const [dailyLimit, setDailyLimit] = useState(500);
   const [styleNotes, setStyleNotes] = useState("");
   const [stats, setStats] = useState({
     totalMessages: 0,

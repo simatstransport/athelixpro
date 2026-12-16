@@ -6,16 +6,16 @@
 CREATE TABLE IF NOT EXISTS public.ai_chatbot_settings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  daily_message_limit INTEGER NOT NULL DEFAULT 25 CHECK (daily_message_limit BETWEEN 1 AND 500),
+  daily_message_limit INTEGER NOT NULL DEFAULT 500 CHECK (daily_message_limit BETWEEN 1 AND 5000),
   response_style_notes TEXT NOT NULL DEFAULT 'Friendly, simple, educational, Tamil Nadu budget-focused.',
-  model_name TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
+  model_name TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
   updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Seed default settings row if empty
-INSERT INTO public.ai_chatbot_settings (is_enabled, daily_message_limit)
-SELECT TRUE, 25
+INSERT INTO public.ai_chatbot_settings (is_enabled, daily_message_limit, model_name)
+SELECT TRUE, 500, 'gemini-3.5-flash-lite'
 WHERE NOT EXISTS (SELECT 1 FROM public.ai_chatbot_settings);
 
 -- 2. AI DIET CONVERSATIONS
