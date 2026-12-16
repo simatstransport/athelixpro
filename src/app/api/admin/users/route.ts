@@ -5,6 +5,7 @@ import {
   requireRole,
 } from "@/lib/permissions/guards";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { invalidateCachedRole } from "@/lib/cache/profile-cache";
 
 export async function GET() {
   try {
@@ -55,6 +56,8 @@ export async function PATCH(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    invalidateCachedRole(body.profileId);
 
     await logAuditEvent({
       supabase: ctx.supabase,

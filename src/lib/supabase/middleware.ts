@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getCachedRole, setCachedRole } from "@/lib/cache/profile-cache";
 import type { UserRole } from "@/types/database";
 
 const ADMIN_ROLES: UserRole[] = [
@@ -68,14 +69,22 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && (isAdminRoute || isClientRoute || isLoginRoute)) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, is_active")
-      .eq("id", user.id)
-      .single();
+    let cached = getCachedRole(user.id);
+    if (!cached) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, is_active")
+        .eq("id", user.id)
+        .single();
 
-    const role = (profile?.role as UserRole | undefined) ?? "ATHLETE";
-    const isActive = profile?.is_active ?? true;
+      cached = {
+        role: (profile?.role as UserRole | undefined) ?? "ATHLETE",
+        isActive: profile?.is_active ?? true,
+      };
+      setCachedRole(user.id, cached.role, cached.isActive);
+    }
+
+    const { role, isActive } = cached;
 
     if (!isActive && !isLoginRoute) {
       return NextResponse.redirect(

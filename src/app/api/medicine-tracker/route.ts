@@ -11,6 +11,8 @@ import {
   type MedicineIntakeRecord,
 } from "@/lib/calculations/medicine-report";
 
+const autoCheckedWeeks = new Set<string>();
+
 const ALLOWED_ROLES = [
   "SUPER_ADMIN",
   "COACH",
@@ -38,44 +40,48 @@ export async function GET(request: Request) {
     // Auto-generate previous completed Monday-Sunday weekly report if missing (no duplicates)
     const todayIso = new Date().toISOString().slice(0, 10);
     const prevWeek = getPreviousCompletedWeekBounds(todayIso);
+    const cacheKey = `${athleteId}:${prevWeek.weekStartDate}`;
 
-    const { data: existingPrevReport } = await ctx.supabase
-      .from("medicine_weekly_reports")
-      .select("id")
-      .eq("athlete_id", athleteId)
-      .eq("week_start_date", prevWeek.weekStartDate)
-      .limit(1)
-      .maybeSingle();
-
-    if (!existingPrevReport) {
-      const { data: prevLogs } = await ctx.supabase
-        .from("medicine_intake_logs")
-        .select("*")
+    if (!autoCheckedWeeks.has(cacheKey)) {
+      autoCheckedWeeks.add(cacheKey);
+      const { data: existingPrevReport } = await ctx.supabase
+        .from("medicine_weekly_reports")
+        .select("id")
         .eq("athlete_id", athleteId)
-        .gte("intake_date", prevWeek.weekStartDate)
-        .lte("intake_date", prevWeek.weekEndDate);
+        .eq("week_start_date", prevWeek.weekStartDate)
+        .limit(1)
+        .maybeSingle();
 
-      if (prevLogs && prevLogs.length > 0) {
-        const computed = computeWeeklyMedicineReport(
-          prevWeek.weekStartDate,
-          prevLogs as MedicineIntakeRecord[]
-        );
-        await ctx.supabase.from("medicine_weekly_reports").insert({
-          athlete_id: athleteId,
-          week_start_date: computed.weekStartDate,
-          week_end_date: computed.weekEndDate,
-          version_number: 1,
-          is_latest: true,
-          total_intake_days: computed.totalIntakeDays,
-          taken_count: computed.takenCount,
-          missed_count: computed.missedCount,
-          pending_count: computed.pendingCount,
-          adherence_pct: computed.adherencePct,
-          daily_history: computed.dailyHistory,
-          admin_remarks: "Auto-generated after week completion",
-          generated_by: ctx.userId,
-          is_auto_generated: true,
-        });
+      if (!existingPrevReport) {
+        const { data: prevLogs } = await ctx.supabase
+          .from("medicine_intake_logs")
+          .select("*")
+          .eq("athlete_id", athleteId)
+          .gte("intake_date", prevWeek.weekStartDate)
+          .lte("intake_date", prevWeek.weekEndDate);
+
+        if (prevLogs && prevLogs.length > 0) {
+          const computed = computeWeeklyMedicineReport(
+            prevWeek.weekStartDate,
+            prevLogs as MedicineIntakeRecord[]
+          );
+          await ctx.supabase.from("medicine_weekly_reports").insert({
+            athlete_id: athleteId,
+            week_start_date: computed.weekStartDate,
+            week_end_date: computed.weekEndDate,
+            version_number: 1,
+            is_latest: true,
+            total_intake_days: computed.totalIntakeDays,
+            taken_count: computed.takenCount,
+            missed_count: computed.missedCount,
+            pending_count: computed.pendingCount,
+            adherence_pct: computed.adherencePct,
+            daily_history: computed.dailyHistory,
+            admin_remarks: "Auto-generated after week completion",
+            generated_by: ctx.userId,
+            is_auto_generated: true,
+          });
+        }
       }
     }
 

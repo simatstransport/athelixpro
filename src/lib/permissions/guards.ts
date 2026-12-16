@@ -1,4 +1,9 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import {
+  getCachedProfile,
+  setCachedProfile,
+} from "@/lib/cache/profile-cache";
 import type { Profile, UserRole } from "@/types/database";
 
 export interface AuthenticatedContext {
@@ -18,9 +23,9 @@ export class AuthorizationError extends Error {
 
 /**
  * Retrieves the current authenticated user and their server-verified profile/role.
- * Never trusts any client-supplied role header or cookie.
+ * Deduplicated per-request via React cache() and uses a 30s server TTL cache for profiles.
  */
-export async function requireUser(): Promise<AuthenticatedContext> {
+export const requireUser = cache(async (): Promise<AuthenticatedContext> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -31,14 +36,20 @@ export async function requireUser(): Promise<AuthenticatedContext> {
     throw new AuthorizationError("Unauthorized: Authentication required.", 401);
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
+  let profile = getCachedProfile(user.id);
 
-  if (profileError || !profile) {
-    throw new AuthorizationError("Unauthorized: Profile not found.", 401);
+  if (!profile) {
+    const { data: dbProfile, error: profileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !dbProfile) {
+      throw new AuthorizationError("Unauthorized: Profile not found.", 401);
+    }
+    profile = dbProfile as Profile;
+    setCachedProfile(profile);
   }
 
   if (!profile.is_active) {
@@ -47,10 +58,10 @@ export async function requireUser(): Promise<AuthenticatedContext> {
 
   return {
     userId: user.id,
-    profile: profile as Profile,
+    profile,
     supabase,
   };
-}
+});
 
 export async function requireRole(
   allowedRoles: UserRole[]
