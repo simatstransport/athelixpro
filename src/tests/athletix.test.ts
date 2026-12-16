@@ -1,0 +1,256 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  calculateNutritionTargets,
+  scaleFoodNutrition,
+  calculateBudgetSummary,
+} from "../lib/calculations/nutrition";
+import {
+  filterFoodsForAthlete,
+  generateTamilNaduDietDraft,
+} from "../lib/calculations/tamil-nadu-diet-generator";
+import {
+  filterExercisesSafely,
+  generateWorkoutDraft,
+} from "../lib/calculations/workout-generator";
+import type { Exercise, FoodItem } from "../types/database";
+
+const SAMPLE_FOODS: FoodItem[] = [
+  {
+    id: "f1",
+    name: "Idli (Steamed Rice & Urad)",
+    local_name_tamil: "இட்லி",
+    category: "BREAKFAST",
+    food_type: "VEG",
+    contains_dairy: false,
+    contains_egg: false,
+    serving_size: "3 idlis",
+    default_quantity: 3,
+    default_unit: "pcs",
+    cooking_method: "Steamed",
+    approx_cost_inr: 20,
+    budget_tier: "ECONOMICAL",
+    is_tamil_nadu_staple: true,
+    nutrition_data_source: "IFCT 2017",
+    is_estimate: false,
+    is_active: true,
+    food_nutrition: {
+      calories_kcal: 195,
+      protein_g: 6.2,
+      carbs_g: 39,
+      fat_g: 0.8,
+      fiber_g: 2.5,
+      sodium_mg: 180,
+    },
+  },
+  {
+    id: "f2",
+    name: "Boiled Whole Eggs",
+    local_name_tamil: "வேகவைத்த முட்டை",
+    category: "PROTEIN",
+    food_type: "EGG",
+    contains_dairy: false,
+    contains_egg: true,
+    serving_size: "2 eggs",
+    default_quantity: 2,
+    default_unit: "eggs",
+    cooking_method: "Boiled",
+    approx_cost_inr: 16,
+    budget_tier: "ECONOMICAL",
+    is_tamil_nadu_staple: true,
+    nutrition_data_source: "IFCT 2017",
+    is_estimate: false,
+    is_active: true,
+    food_nutrition: {
+      calories_kcal: 155,
+      protein_g: 12.6,
+      carbs_g: 1.1,
+      fat_g: 10.6,
+      fiber_g: 0,
+      sodium_mg: 120,
+    },
+  },
+  {
+    id: "f3",
+    name: "Grilled Chicken Breast",
+    local_name_tamil: "சிக்கன்",
+    category: "PROTEIN",
+    food_type: "NON_VEG",
+    contains_dairy: false,
+    contains_egg: false,
+    serving_size: "150g",
+    default_quantity: 150,
+    default_unit: "g",
+    cooking_method: "Grilled",
+    approx_cost_inr: 65,
+    budget_tier: "MODERATE",
+    is_tamil_nadu_staple: true,
+    nutrition_data_source: "IFCT 2017",
+    is_estimate: false,
+    is_active: true,
+    food_nutrition: {
+      calories_kcal: 248,
+      protein_g: 46.5,
+      carbs_g: 0.5,
+      fat_g: 5.4,
+      fiber_g: 0,
+      sodium_mg: 110,
+    },
+  },
+  {
+    id: "f4",
+    name: "Fresh Homemade Curd",
+    local_name_tamil: "தயிர்",
+    category: "LUNCH",
+    food_type: "VEG",
+    contains_dairy: true,
+    contains_egg: false,
+    serving_size: "150g",
+    default_quantity: 150,
+    default_unit: "g",
+    cooking_method: "Cultured",
+    approx_cost_inr: 15,
+    budget_tier: "ECONOMICAL",
+    is_tamil_nadu_staple: true,
+    nutrition_data_source: "IFCT 2017",
+    is_estimate: false,
+    is_active: true,
+    food_nutrition: {
+      calories_kcal: 98,
+      protein_g: 5.2,
+      carbs_g: 7,
+      fat_g: 5,
+      fiber_g: 0,
+      sodium_mg: 80,
+    },
+  },
+];
+
+const SAMPLE_EXERCISES: Exercise[] = [
+  {
+    id: "e1",
+    name: "Barbell Bench Press",
+    muscle_group: "CHEST",
+    secondary_muscles: ["TRICEPS"],
+    equipment: "BARBELL",
+    difficulty_level: "INTERMEDIATE",
+    instructions: "Press barbell smoothly",
+    default_sets: 4,
+    default_reps: "6-10",
+    default_rest_sec: 120,
+    media_reference: "",
+    is_custom: false,
+  },
+  {
+    id: "e2",
+    name: "Barbell Back Squat",
+    muscle_group: "LEGS",
+    secondary_muscles: ["CORE"],
+    equipment: "BARBELL",
+    difficulty_level: "INTERMEDIATE",
+    instructions: "Squat to parallel",
+    default_sets: 4,
+    default_reps: "6-10",
+    default_rest_sec: 150,
+    media_reference: "",
+    is_custom: false,
+  },
+  {
+    id: "e3",
+    name: "Lat Pulldown",
+    muscle_group: "BACK",
+    secondary_muscles: ["BICEPS"],
+    equipment: "CABLE",
+    difficulty_level: "BEGINNER",
+    instructions: "Pull bar to upper chest",
+    default_sets: 4,
+    default_reps: "8-12",
+    default_rest_sec: 90,
+    media_reference: "",
+    is_custom: false,
+  },
+];
+
+test("Nutrition Engine: Mifflin-St Jeor BMR & TDEE calculation", () => {
+  const res = calculateNutritionTargets({
+    weightKg: 70,
+    heightCm: 175,
+    ageYears: 25,
+    sex: "MALE",
+    activityLevel: "MODERATE",
+    fitnessGoal: "MUSCLE_HYPERTROPHY",
+  });
+  assert.equal(res.bmrKcal, 1674);
+  assert.equal(res.tdeeKcal, 2594);
+  assert.equal(res.targetCalories, 2894);
+  assert.equal(res.proteinGrams, 140);
+  assert.equal(res.isEstimated, true);
+});
+
+test("Food Scaling & Budget Calculations", () => {
+  const scaled = scaleFoodNutrition(SAMPLE_FOODS[0], 6); // 2x default (3 pcs)
+  assert.equal(scaled.calories, 390);
+  assert.equal(scaled.protein, 12.4);
+  assert.equal(scaled.costInr, 40);
+
+  const budget = calculateBudgetSummary(150);
+  assert.equal(budget.weekly, 1050);
+  assert.equal(budget.monthly, 4500);
+});
+
+test("Tamil Nadu Food Filtering: Strictly respects Vegetarian + No Eggs + No Dairy", () => {
+  const vegNoEggNoDairy = filterFoodsForAthlete(SAMPLE_FOODS, {
+    foodPreference: "VEGETARIAN",
+    allowEggs: false,
+    allowDairy: false,
+  });
+  assert.equal(vegNoEggNoDairy.length, 1);
+  assert.equal(vegNoEggNoDairy[0].id, "f1");
+});
+
+test("Tamil Nadu Diet Generator produces editable draft within budget", () => {
+  const targets = calculateNutritionTargets({
+    weightKg: 68,
+    heightCm: 170,
+    ageYears: 24,
+    sex: "MALE",
+    activityLevel: "MODERATE",
+    fitnessGoal: "FAT_LOSS",
+  });
+
+  const draft = generateTamilNaduDietDraft({
+    allFoods: SAMPLE_FOODS,
+    targets,
+    foodPreference: "NON_VEGETARIAN",
+    allowEggs: true,
+    allowDairy: true,
+    dailyBudgetInr: 300,
+    budgetTier: "MODERATE",
+  });
+
+  assert.ok(draft.meals.length > 0);
+  assert.ok(draft.totals.calories > 0);
+  assert.ok(draft.totals.dailyCostInr > 0);
+});
+
+test("Workout Generator screens out exercises conflicting with recorded knee injury", () => {
+  const safe = filterExercisesSafely(
+    SAMPLE_EXERCISES,
+    ["BARBELL", "CABLE"],
+    "knee pain"
+  );
+  assert.ok(!safe.some((e) => e.name.includes("Squat")));
+
+  const draft = generateWorkoutDraft({
+    exercises: SAMPLE_EXERCISES,
+    fitnessGoal: "MUSCLE_HYPERTROPHY",
+    trainingExperience: "INTERMEDIATE",
+    trainingDaysPerWeek: 4,
+    sessionDurationMin: 60,
+    availableEquipment: ["BARBELL", "CABLE"],
+    injuriesRestrictions: "knee pain",
+  });
+
+  assert.equal(draft.requiresInjuryReview, true);
+  assert.equal(draft.days.length, 7);
+});

@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --background: #08090B;
+  --foreground: #FFFFFF;
+  --card: #121419;
+  --card-secondary: #191C22;
+  --accent: #C6FF45;
+  --accent-foreground: #08090B;
+  --muted: #90949E;
+  --border: #272B32;
+  --danger: #FF4D4F;
+  --warning: #FFB020;
+  --success: #22C55E;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-secondary: var(--card-secondary);
+  --color-accent: var(--accent);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  border-color: #272B32;
+}
+
+html,
+body {
+  background-color: #08090B;
+  color: #FFFFFF;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #08090B;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #272B32;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3A404A;
+}
+
+/* Subtle glass panel utility */
+.glass-panel {
+  background: rgba(18, 20, 25, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #272B32;
+}
+
+.lime-glow {
+  box-shadow: 0 0 24px rgba(198, 255, 69, 0.12);
+}
