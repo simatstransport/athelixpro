@@ -125,6 +125,7 @@ export interface ScaledFoodMacros {
   carbs: number;
   fat: number;
   costInr: number;
+  grams: number;
 }
 
 export function scaleFoodNutrition(
@@ -134,6 +135,10 @@ export function scaleFoodNutrition(
   const baseQty = food.default_quantity > 0 ? food.default_quantity : 1;
   const factor = Math.max(0, quantity) / baseQty;
   const n = food.food_nutrition;
+  const baseGrams =
+    food.serving_weight_g && food.serving_weight_g > 0
+      ? food.serving_weight_g
+      : 100;
 
   return {
     calories: Math.round((n?.calories_kcal ?? 0) * factor),
@@ -141,6 +146,32 @@ export function scaleFoodNutrition(
     carbs: Number(((n?.carbs_g ?? 0) * factor).toFixed(1)),
     fat: Number(((n?.fat_g ?? 0) * factor).toFixed(1)),
     costInr: Number((food.approx_cost_inr * factor).toFixed(2)),
+    grams: Math.round(baseGrams * factor),
+  };
+}
+
+/**
+ * Dynamically calculates nutrition from custom quantity in grams.
+ */
+export function scaleFoodByGrams(
+  food: FoodItem,
+  grams: number
+): ScaledFoodMacros {
+  const baseGrams =
+    food.serving_weight_g && food.serving_weight_g > 0
+      ? food.serving_weight_g
+      : 100;
+  const safeGrams = Math.max(0, grams);
+  const factor = safeGrams / baseGrams;
+  const n = food.food_nutrition;
+
+  return {
+    calories: Math.round((n?.calories_kcal ?? 0) * factor),
+    protein: Number(((n?.protein_g ?? 0) * factor).toFixed(1)),
+    carbs: Number(((n?.carbs_g ?? 0) * factor).toFixed(1)),
+    fat: Number(((n?.fat_g ?? 0) * factor).toFixed(1)),
+    costInr: Number((food.approx_cost_inr * factor).toFixed(2)),
+    grams: Math.round(safeGrams),
   };
 }
 

@@ -119,6 +119,10 @@ export interface FoodItem {
   contains_dairy: boolean;
   contains_egg: boolean;
   serving_size: string;
+  serving_weight_g: number;
+  piece_weight_g?: number | null;
+  image_url?: string | null;
+  meal_categories?: string[];
   default_quantity: number;
   default_unit: string;
   cooking_method: string;

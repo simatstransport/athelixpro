@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   calculateNutritionTargets,
   scaleFoodNutrition,
+  scaleFoodByGrams,
   calculateBudgetSummary,
 } from "../lib/calculations/nutrition";
 import {
@@ -30,6 +31,8 @@ const SAMPLE_FOODS: FoodItem[] = [
     contains_dairy: false,
     contains_egg: false,
     serving_size: "3 idlis",
+    serving_weight_g: 150,
+    piece_weight_g: 50,
     default_quantity: 3,
     default_unit: "pcs",
     cooking_method: "Steamed",
@@ -57,6 +60,8 @@ const SAMPLE_FOODS: FoodItem[] = [
     contains_dairy: false,
     contains_egg: true,
     serving_size: "2 eggs",
+    serving_weight_g: 100,
+    piece_weight_g: 50,
     default_quantity: 2,
     default_unit: "eggs",
     cooking_method: "Boiled",
@@ -84,6 +89,7 @@ const SAMPLE_FOODS: FoodItem[] = [
     contains_dairy: false,
     contains_egg: false,
     serving_size: "150g",
+    serving_weight_g: 150,
     default_quantity: 150,
     default_unit: "g",
     cooking_method: "Grilled",
@@ -111,6 +117,7 @@ const SAMPLE_FOODS: FoodItem[] = [
     contains_dairy: true,
     contains_egg: false,
     serving_size: "150g",
+    serving_weight_g: 150,
     default_quantity: 150,
     default_unit: "g",
     cooking_method: "Cultured",
@@ -197,6 +204,11 @@ test("Food Scaling & Budget Calculations", () => {
   assert.equal(scaled.calories, 390);
   assert.equal(scaled.protein, 12.4);
   assert.equal(scaled.costInr, 40);
+
+  // Gram-based scaling: 50g of Idli (1/3 of 150g serving) -> 65 kcal
+  const byGrams = scaleFoodByGrams(SAMPLE_FOODS[0], 50);
+  assert.equal(byGrams.grams, 50);
+  assert.equal(byGrams.calories, 65);
 
   const budget = calculateBudgetSummary(150);
   assert.equal(budget.weekly, 1050);

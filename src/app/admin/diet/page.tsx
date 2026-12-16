@@ -10,6 +10,7 @@ import {
   Search,
   AlertTriangle,
   IndianRupee,
+  Edit3,
 } from "lucide-react";
 import type {
   Athlete,
@@ -22,7 +23,7 @@ import type {
 import {
   calculateBudgetSummary,
   calculateNutritionTargets,
-  scaleFoodNutrition,
+  scaleFoodByGrams,
 } from "@/lib/calculations/nutrition";
 import {
   generateTamilNaduDietDraft,
@@ -36,24 +37,68 @@ import {
   Badge,
   Modal,
 } from "@/components/shared/ui";
+import { AdminAiSettingsPanel } from "@/components/diet/AdminAiSettingsPanel";
 import { calculateAge, formatCurrencyINR } from "@/lib/utils";
 
-const MEAL_CATEGORIES: { key: MealCategory; label: string; defaultTime: string }[] = [
-  { key: "EARLY_MORNING", label: "1. Early Morning", defaultTime: "06:30" },
-  { key: "BREAKFAST", label: "2. Breakfast", defaultTime: "08:00" },
-  { key: "MID_MORNING", label: "3. Mid-Morning", defaultTime: "11:00" },
-  { key: "LUNCH", label: "4. Lunch", defaultTime: "13:15" },
-  { key: "EVENING_SNACK", label: "5. Evening Snack", defaultTime: "16:30" },
-  { key: "PRE_WORKOUT", label: "6. Pre-Workout", defaultTime: "17:30" },
-  { key: "POST_WORKOUT", label: "7. Post-Workout", defaultTime: "18:45" },
-  { key: "DINNER", label: "8. Dinner", defaultTime: "20:30" },
-  { key: "BEFORE_BED", label: "9. Before Bed", defaultTime: "22:00" },
+const SIX_MEAL_CATEGORIES: {
+  key: MealCategory;
+  label: string;
+  defaultTime: string;
+}[] = [
+  { key: "BREAKFAST", label: "1. Breakfast", defaultTime: "08:00" },
+  { key: "MID_MORNING", label: "2. Mid-Morning Meal", defaultTime: "11:00" },
+  { key: "LUNCH", label: "3. Lunch", defaultTime: "13:15" },
+  { key: "EVENING_SNACK", label: "4. Evening Snacks", defaultTime: "16:30" },
+  { key: "PRE_WORKOUT", label: "5. Pre-Workout Meal", defaultTime: "17:30" },
+  { key: "DINNER", label: "6. Dinner", defaultTime: "20:30" },
 ];
+
+function createEmptySixMeals(): DietMealDraft[] {
+  return SIX_MEAL_CATEGORIES.map((c, idx) => ({
+    mealCategory: c.key,
+    mealTime: c.defaultTime,
+    sortOrder: idx + 1,
+    instructions: "",
+    items: [],
+  }));
+}
+
+interface SavedDietPlan {
+  id: string;
+  title: string;
+  status: string;
+  athlete_id: string;
+  daily_budget_inr: number;
+  diet_plan_versions?: {
+    id: string;
+    meals: {
+      id: string;
+      meal_category: MealCategory;
+      meal_time: string;
+      sort_order: number;
+      instructions: string;
+      meal_food_items: {
+        id: string;
+        food_id: string | null;
+        custom_food_name: string | null;
+        quantity: number;
+        quantity_grams: number | null;
+        unit: string;
+        calories_kcal: number;
+        protein_g: number;
+        carbs_g: number;
+        fat_g: number;
+        estimated_cost_inr: number;
+        preparation_notes: string;
+      }[];
+    }[];
+  }[];
+}
 
 export default function AdminDietPage() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [foods, setFoods] = useState<FoodItem[]>([]);
-  const [plans, setPlans] = useState<{ id: string; title: string; status: string; athlete_id: string; daily_budget_inr: number }[]>([]);
+  const [plans, setPlans] = useState<SavedDietPlan[]>([]);
   const [selectedAthleteId, setSelectedAthleteId] = useState("");
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>("MUSCLE_HYPERTROPHY");
   const [foodPreference, setFoodPreference] = useState<FoodPreference>("NON_VEGETARIAN");
@@ -61,9 +106,10 @@ export default function AdminDietPage() {
   const [allowDairy, setAllowDairy] = useState(true);
   const [budgetTier, setBudgetTier] = useState<BudgetTier>("MODERATE");
   const [dailyBudgetInr, setDailyBudgetInr] = useState(250);
-  const [planTitle, setPlanTitle] = useState("Personalized Tamil Nadu Diet Plan");
-  const [meals, setMeals] = useState<DietMealDraft[]>([]);
+  const [planTitle, setPlanTitle] = useState("Personalized South Indian Diet Plan");
+  const [meals, setMeals] = useState<DietMealDraft[]>(createEmptySixMeals());
   const [foodSearch, setFoodSearch] = useState("");
+  const [filterByActiveMeal, setFilterByActiveMeal] = useState(true);
   const [activeMealSlot, setActiveMealSlot] = useState<MealCategory>("BREAKFAST");
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -71,9 +117,11 @@ export default function AdminDietPage() {
   const [customFood, setCustomFood] = useState({
     name: "",
     local_name_tamil: "",
-    category: "SNACK",
+    category: "BREAKFAST",
     food_type: "VEG",
-    serving_size: "1 serving",
+    serving_size: "100g",
+    serving_weight_g: "100",
+    piece_weight_g: "",
     approx_cost_inr: "20",
     calories_kcal: "150",
     protein_g: "6",
@@ -110,10 +158,11 @@ export default function AdminDietPage() {
     setAllowDairy(a.allow_dairy);
     setBudgetTier(a.budget_tier);
     setDailyBudgetInr(Number(a.daily_food_budget_inr || 250));
-    setPlanTitle(`${a.full_name} — Tamil Nadu Diet Plan`);
+    setPlanTitle(`${a.full_name} — South Indian Diet Plan`);
   }
 
   const selectedAthlete = athletes.find((a) => a.id === selectedAthleteId);
+  const foodsById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
 
   const targets = useMemo(() => {
     if (!selectedAthlete) return null;
@@ -125,7 +174,10 @@ export default function AdminDietPage() {
       sex: selectedAthlete.sex,
       activityLevel: selectedAthlete.activity_level,
       fitnessGoal,
-      hasMedicalCondition: Boolean(selectedAthlete.injuries_restrictions?.toLowerCase().includes("diabetes") || selectedAthlete.injuries_restrictions?.toLowerCase().includes("renal")),
+      hasMedicalCondition: Boolean(
+        selectedAthlete.injuries_restrictions?.toLowerCase().includes("diabetes") ||
+          selectedAthlete.injuries_restrictions?.toLowerCase().includes("renal")
+      ),
     });
   }, [selectedAthlete, fitnessGoal]);
 
@@ -152,6 +204,10 @@ export default function AdminDietPage() {
     };
   }, [meals]);
 
+  const remainingCalories = targets
+    ? targets.targetCalories - totals.calories
+    : 0;
+
   function handleGenerateDraft() {
     if (!selectedAthlete || !targets) return;
     const draft = generateTamilNaduDietDraft({
@@ -165,47 +221,106 @@ export default function AdminDietPage() {
       dailyBudgetInr,
       budgetTier,
     });
-    setMeals(draft.meals);
-    setStatusMsg("Generated editable Tamil Nadu diet draft. Review & adjust before publishing.");
+    // Ensure all 6 meal slots are present
+    const byCat = new Map(draft.meals.map((m) => [m.mealCategory, m]));
+    setMeals(
+      SIX_MEAL_CATEGORIES.map((c, idx) => {
+        const found = byCat.get(c.key);
+        return (
+          found ?? {
+            mealCategory: c.key,
+            mealTime: c.defaultTime,
+            sortOrder: idx + 1,
+            instructions: "",
+            items: [],
+          }
+        );
+      })
+    );
+    setStatusMsg(
+      "Generated editable 6-meal South Indian diet draft. Adjust gram quantities or foods before publishing."
+    );
   }
 
   function addFoodToMeal(food: FoodItem) {
-    const scaled = scaleFoodNutrition(food, food.default_quantity);
-    setMeals((prev) => {
-      const existingIdx = prev.findIndex((m) => m.mealCategory === activeMealSlot);
-      const newItem = {
-        foodId: food.id,
-        foodName: food.name,
-        localNameTamil: food.local_name_tamil,
-        quantity: food.default_quantity,
-        unit: food.default_unit,
-        calories: scaled.calories,
-        protein: scaled.protein,
-        carbs: scaled.carbs,
-        fat: scaled.fat,
-        costInr: scaled.costInr,
-        preparationNotes: food.cooking_method,
-      };
-      if (existingIdx >= 0) {
-        const copy = [...prev];
-        copy[existingIdx] = {
-          ...copy[existingIdx],
-          items: [...copy[existingIdx].items, newItem],
+    const defaultGrams =
+      food.serving_weight_g && food.serving_weight_g > 0
+        ? food.serving_weight_g
+        : 100;
+    const scaled = scaleFoodByGrams(food, defaultGrams);
+
+    setMeals((prev) =>
+      prev.map((m) => {
+        if (m.mealCategory !== activeMealSlot) return m;
+        return {
+          ...m,
+          items: [
+            ...m.items,
+            {
+              foodId: food.id,
+              foodName: food.name,
+              localNameTamil: food.local_name_tamil,
+              quantity: scaled.grams,
+              quantityGrams: scaled.grams,
+              unit: "g",
+              pieceWeightG: food.piece_weight_g ?? null,
+              calories: scaled.calories,
+              protein: scaled.protein,
+              carbs: scaled.carbs,
+              fat: scaled.fat,
+              costInr: scaled.costInr,
+              preparationNotes: food.cooking_method,
+            },
+          ],
         };
-        return copy;
-      }
-      const meta = MEAL_CATEGORIES.find((c) => c.key === activeMealSlot)!;
-      return [
-        ...prev,
-        {
-          mealCategory: activeMealSlot,
-          mealTime: meta.defaultTime,
-          sortOrder: MEAL_CATEGORIES.findIndex((c) => c.key === activeMealSlot) + 1,
-          instructions: "",
-          items: [newItem],
-        },
-      ];
-    });
+      })
+    );
+  }
+
+  function updateItemGrams(
+    mealCategory: MealCategory,
+    itemIdx: number,
+    newGrams: number
+  ) {
+    const safeGrams = Math.max(0, newGrams);
+    setMeals((prev) =>
+      prev.map((m) => {
+        if (m.mealCategory !== mealCategory) return m;
+        return {
+          ...m,
+          items: m.items.map((item, idx) => {
+            if (idx !== itemIdx) return item;
+            const food = foodsById.get(item.foodId);
+            if (food) {
+              const scaled = scaleFoodByGrams(food, safeGrams);
+              return {
+                ...item,
+                quantity: scaled.grams,
+                quantityGrams: scaled.grams,
+                unit: "g",
+                calories: scaled.calories,
+                protein: scaled.protein,
+                carbs: scaled.carbs,
+                fat: scaled.fat,
+                costInr: scaled.costInr,
+              };
+            }
+            const factor =
+              item.quantityGrams > 0 ? safeGrams / item.quantityGrams : 1;
+            return {
+              ...item,
+              quantity: safeGrams,
+              quantityGrams: safeGrams,
+              calories: Math.round(item.calories * factor),
+              protein: Number((item.protein * factor).toFixed(1)),
+              carbs: Number((item.carbs * factor).toFixed(1)),
+              fat: Number((item.fat * factor).toFixed(1)),
+              costInr: Number((item.costInr * factor).toFixed(2)),
+            };
+          }),
+        };
+      })
+    );
   }
 
   function removeItemFromMeal(mealCategory: MealCategory, idx: number) {
@@ -216,6 +331,42 @@ export default function AdminDietPage() {
           : m
       )
     );
+  }
+
+  function loadSavedPlanIntoBuilder(plan: SavedDietPlan) {
+    setPlanTitle(`${plan.title} (Edited)`);
+    const version = plan.diet_plan_versions?.[0];
+    if (!version) return;
+    const byCat = new Map(version.meals.map((m) => [m.meal_category, m]));
+    setMeals(
+      SIX_MEAL_CATEGORIES.map((c, idx) => {
+        const m = byCat.get(c.key);
+        return {
+          mealCategory: c.key,
+          mealTime: m?.meal_time ?? c.defaultTime,
+          sortOrder: idx + 1,
+          instructions: m?.instructions ?? "",
+          items: (m?.meal_food_items ?? []).map((it) => {
+            const grams = Number(it.quantity_grams ?? it.quantity ?? 100);
+            return {
+              foodId: it.food_id ?? "",
+              foodName: it.custom_food_name ?? "Food Item",
+              localNameTamil: "",
+              quantity: grams,
+              quantityGrams: grams,
+              unit: "g",
+              calories: Number(it.calories_kcal),
+              protein: Number(it.protein_g),
+              carbs: Number(it.carbs_g),
+              fat: Number(it.fat_g),
+              costInr: Number(it.estimated_cost_inr),
+              preparationNotes: it.preparation_notes ?? "",
+            };
+          }),
+        };
+      })
+    );
+    setStatusMsg(`Loaded "${plan.title}" into builder for editing.`);
   }
 
   async function savePlan(publishImmediately: boolean) {
@@ -245,7 +396,7 @@ export default function AdminDietPage() {
       }
       setStatusMsg(
         publishImmediately
-          ? "Diet plan approved & published to athlete portal!"
+          ? "Diet plan approved & published to athlete dashboard!"
           : "Diet plan saved as DRAFT."
       );
       await loadAll();
@@ -254,12 +405,28 @@ export default function AdminDietPage() {
     }
   }
 
+  async function approveExistingPlan(dietPlanId: string) {
+    const res = await fetch("/api/diet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "APPROVE_PLAN", dietPlanId }),
+    });
+    if (res.ok) {
+      setStatusMsg("Plan approved & assigned to athlete!");
+      await loadAll();
+    }
+  }
+
   async function handleCreateCustomFood(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/diet", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "CREATE_FOOD", ...customFood }),
+      body: JSON.stringify({
+        action: "CREATE_FOOD",
+        ...customFood,
+        meal_categories: [customFood.category],
+      }),
     });
     if (res.ok) {
       setCustomFoodModal(false);
@@ -268,13 +435,26 @@ export default function AdminDietPage() {
   }
 
   const filteredFoods = foods.filter((f) => {
-    if (foodPreference === "VEGETARIAN" && (f.food_type === "NON_VEG" || (f.food_type === "EGG" && !allowEggs))) {
+    if (
+      foodPreference === "VEGETARIAN" &&
+      (f.food_type === "NON_VEG" || (f.food_type === "EGG" && !allowEggs))
+    ) {
       return false;
     }
     if (foodPreference === "EGGETARIAN" && f.food_type === "NON_VEG") {
       return false;
     }
     if (!allowDairy && f.contains_dairy) return false;
+
+    if (
+      filterByActiveMeal &&
+      Array.isArray(f.meal_categories) &&
+      f.meal_categories.length > 0 &&
+      !f.meal_categories.includes(activeMealSlot)
+    ) {
+      return false;
+    }
+
     const q = foodSearch.toLowerCase();
     return (
       f.name.toLowerCase().includes(q) ||
@@ -283,26 +463,30 @@ export default function AdminDietPage() {
     );
   });
 
+  const athleteAge = selectedAthlete
+    ? calculateAge(selectedAthlete.date_of_birth)
+    : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Personalized Tamil Nadu Diet Engine
+            South Indian Diet Management
           </h1>
           <p className="text-sm text-[#90949E]">
-            Individualized nutrition targets, affordable Tamil Nadu foods, and
+            6-meal Tamil Nadu diet builder, gram-based calorie calculator, and
             INR budget planning.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setCustomFoodModal(true)}>
             <Plus className="w-4 h-4" />
-            Custom Food
+            Add Regional Food
           </Button>
           <Button onClick={handleGenerateDraft} disabled={!selectedAthlete}>
             <Sparkles className="w-4 h-4" />
-            Generate TN Diet Draft
+            Generate 6-Meal Draft
           </Button>
         </div>
       </div>
@@ -359,7 +543,9 @@ export default function AdminDietPage() {
             onChange={(e) => {
               const tier = e.target.value as BudgetTier;
               setBudgetTier(tier);
-              setDailyBudgetInr(tier === "ECONOMICAL" ? 150 : tier === "MODERATE" ? 250 : 400);
+              setDailyBudgetInr(
+                tier === "ECONOMICAL" ? 150 : tier === "MODERATE" ? 250 : 400
+              );
             }}
           >
             <option value="ECONOMICAL">Economical (₹150/day)</option>
@@ -368,7 +554,7 @@ export default function AdminDietPage() {
           </Select>
 
           <Input
-            label="Custom Daily Budget (₹)"
+            label="Custom Budget (₹/day)"
             type="number"
             value={dailyBudgetInr}
             onChange={(e) => setDailyBudgetInr(Number(e.target.value))}
@@ -391,22 +577,58 @@ export default function AdminDietPage() {
                 onChange={(e) => setAllowDairy(e.target.checked)}
                 className="accent-[#C6FF45]"
               />
-              Allow Dairy (Milk/Curd)
+              Allow Dairy
             </label>
           </div>
         </div>
+
+        {selectedAthlete && (
+          <div className="mt-4 pt-3 border-t border-[#272B32] flex flex-wrap gap-4 text-xs text-[#90949E]">
+            <span>
+              Age: <strong className="text-white">{athleteAge ?? "—"} yrs</strong>
+            </span>
+            <span>
+              Height:{" "}
+              <strong className="text-white">
+                {selectedAthlete.height_cm ?? "—"} cm
+              </strong>
+            </span>
+            <span>
+              Weight:{" "}
+              <strong className="text-white">
+                {selectedAthlete.current_weight_kg ?? "—"} kg
+              </strong>
+            </span>
+            <span>
+              Activity:{" "}
+              <strong className="text-white">
+                {selectedAthlete.activity_level}
+              </strong>
+            </span>
+            <span>
+              Goal:{" "}
+              <strong className="text-[#C6FF45]">
+                {fitnessGoal.replace(/_/g, " ")}
+              </strong>
+            </span>
+          </div>
+        )}
       </Card>
 
-      {/* Calculated Nutrition Targets + Live Totals */}
+      {/* Targets + Daily Nutrition Summary */}
       {targets && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold">
-                Estimated Nutrition Targets (Mifflin-St Jeor)
+                Daily Nutrition Targets (Mifflin-St Jeor)
               </h3>
-              <Badge variant={targets.requiresClinicalReview ? "danger" : "warning"}>
-                {targets.requiresClinicalReview ? "Clinical Review Required" : "Estimated Draft"}
+              <Badge
+                variant={targets.requiresClinicalReview ? "danger" : "warning"}
+              >
+                {targets.requiresClinicalReview
+                  ? "Clinical Review Required"
+                  : "Estimated Target"}
               </Badge>
             </div>
             <div className="grid grid-cols-5 gap-2 text-center">
@@ -446,7 +668,7 @@ export default function AdminDietPage() {
           <Card>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold">
-                Selected Meal Totals &amp; Cost Breakdown
+                Daily Nutrition Summary &amp; Remaining Allowance
               </h3>
               <Badge
                 variant={
@@ -465,19 +687,23 @@ export default function AdminDietPage() {
                 </p>
               </div>
               <div className="rounded-xl bg-[#191C22] p-2.5">
+                <p className="text-[11px] text-[#90949E]">Remaining kcal</p>
+                <p
+                  className={`text-sm font-bold ${
+                    remainingCalories < 0 ? "text-red-400" : "text-emerald-400"
+                  }`}
+                >
+                  {remainingCalories}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#191C22] p-2.5">
                 <p className="text-[11px] text-[#90949E]">P / C / F</p>
                 <p className="text-sm font-bold">
                   {totals.protein} / {totals.carbs} / {totals.fat}g
                 </p>
               </div>
               <div className="rounded-xl bg-[#191C22] p-2.5">
-                <p className="text-[11px] text-[#90949E]">Weekly Cost</p>
-                <p className="text-sm font-bold">
-                  {formatCurrencyINR(totals.budget.weekly)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-[#191C22] p-2.5">
-                <p className="text-[11px] text-[#90949E]">Monthly Cost</p>
+                <p className="text-[11px] text-[#90949E]">Monthly Est.</p>
                 <p className="text-sm font-bold">
                   {formatCurrencyINR(totals.budget.monthly)}
                 </p>
@@ -487,7 +713,7 @@ export default function AdminDietPage() {
         </div>
       )}
 
-      {/* Interactive Meal Builder + Tamil Nadu Food Database */}
+      {/* 6-Meal Interactive Builder + South Indian Food Database */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-4">
           <Card>
@@ -501,67 +727,77 @@ export default function AdminDietPage() {
                 <Button
                   variant="secondary"
                   loading={saving}
-                  disabled={meals.length === 0}
                   onClick={() => savePlan(false)}
                 >
                   Save Draft
                 </Button>
-                <Button
-                  loading={saving}
-                  disabled={meals.length === 0}
-                  onClick={() => savePlan(true)}
-                >
+                <Button loading={saving} onClick={() => savePlan(true)}>
                   <CheckCircle2 className="w-4 h-4" />
-                  Approve &amp; Publish
+                  Approve &amp; Assign
                 </Button>
               </div>
             </div>
 
-            {meals.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#272B32] p-8 text-center text-sm text-[#90949E]">
-                Click <span className="text-[#C6FF45]">Generate TN Diet Draft</span> or pick a meal slot and add foods from the Tamil Nadu database on the right.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {meals.map((meal) => (
+            <div className="space-y-3">
+              {meals.map((meal) => {
+                const meta = SIX_MEAL_CATEGORIES.find(
+                  (c) => c.key === meal.mealCategory
+                );
+                const mealKcal = meal.items.reduce((s, i) => s + i.calories, 0);
+                const mealP = meal.items
+                  .reduce((s, i) => s + i.protein, 0)
+                  .toFixed(1);
+                const mealC = meal.items
+                  .reduce((s, i) => s + i.carbs, 0)
+                  .toFixed(1);
+                const mealF = meal.items
+                  .reduce((s, i) => s + i.fat, 0)
+                  .toFixed(1);
+                const isActive = activeMealSlot === meal.mealCategory;
+
+                return (
                   <div
                     key={meal.mealCategory}
-                    className={`rounded-xl border p-4 transition-colors ${
-                      activeMealSlot === meal.mealCategory
-                        ? "border-[#C6FF45]/50 bg-[#191C22]"
+                    onClick={() => setActiveMealSlot(meal.mealCategory)}
+                    className={`rounded-xl border p-4 transition-colors cursor-pointer ${
+                      isActive
+                        ? "border-[#C6FF45]/60 bg-[#191C22]"
                         : "border-[#272B32] bg-[#191C22]/50"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveMealSlot(meal.mealCategory)}
-                        className="text-sm font-semibold text-white hover:text-[#C6FF45] cursor-pointer"
-                      >
-                        {meal.mealCategory.replace(/_/g, " ")} &bull;{" "}
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div>
+                        <span className="text-sm font-semibold text-white">
+                          {meta?.label ?? meal.mealCategory}
+                        </span>{" "}
                         <span className="text-xs text-[#90949E]">
-                          {meal.mealTime}
+                          &bull; {meal.mealTime}
                         </span>
-                      </button>
-                      <Badge>
-                        {formatCurrencyINR(
-                          meal.items.reduce((s, i) => s + i.costInr, 0)
-                        )}
-                      </Badge>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <Badge variant="lime">{mealKcal} kcal</Badge>
+                        <span className="text-[#90949E]">
+                          P:{mealP}g C:{mealC}g F:{mealF}g
+                        </span>
+                      </div>
                     </div>
 
                     {meal.items.length === 0 ? (
                       <p className="text-xs text-[#90949E]">
-                        No items yet. Select foods from the database.
+                        Click here, then select foods from the South Indian
+                        database on the right.
                       </p>
                     ) : (
-                      <div className="space-y-2">
+                      <div
+                        className="space-y-2 mt-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {meal.items.map((item, idx) => (
                           <div
                             key={`${item.foodId}-${idx}`}
-                            className="flex items-center justify-between rounded-lg bg-[#121419] px-3 py-2 text-xs"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-[#121419] px-3 py-2 text-xs"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <span className="font-medium text-white">
                                 {item.foodName}
                               </span>{" "}
@@ -571,19 +807,36 @@ export default function AdminDietPage() {
                                 </span>
                               )}
                               <p className="text-[#90949E]">
-                                {item.quantity} {item.unit} &bull; {item.calories} kcal &bull; P:{item.protein}g C:{item.carbs}g F:{item.fat}g
+                                {item.calories} kcal &bull; P:{item.protein}g C:
+                                {item.carbs}g F:{item.fat}g &bull;{" "}
+                                {formatCurrencyINR(item.costInr)}
+                                {item.pieceWeightG
+                                  ? ` • (1 pc ≈ ${item.pieceWeightG}g)`
+                                  : ""}
                               </p>
                             </div>
-                            <div className="flex items-center gap-3">
-                              <span className="text-[#C6FF45] font-medium">
-                                {formatCurrencyINR(item.costInr)}
-                              </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <input
+                                type="number"
+                                min={0}
+                                step={5}
+                                value={item.quantityGrams}
+                                onChange={(e) =>
+                                  updateItemGrams(
+                                    meal.mealCategory,
+                                    idx,
+                                    Number(e.target.value)
+                                  )
+                                }
+                                className="w-20 rounded-lg border border-[#272B32] bg-[#191C22] px-2 py-1 text-xs text-white text-right"
+                              />
+                              <span className="text-[#90949E]">g</span>
                               <button
                                 type="button"
                                 onClick={() =>
                                   removeItemFromMeal(meal.mealCategory, idx)
                                 }
-                                className="text-[#90949E] hover:text-red-400 cursor-pointer"
+                                className="p-1 text-[#90949E] hover:text-red-400 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -593,15 +846,16 @@ export default function AdminDietPage() {
                       </div>
                     )}
                   </div>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </Card>
 
-          {/* Existing Plans History */}
+          {/* Saved Diet Plans History + Edit */}
           <Card>
             <h3 className="text-sm font-semibold mb-3">
-              Versioned Diet Plans ({plans.filter((p) => p.athlete_id === selectedAthleteId).length})
+              Saved &amp; Assigned Diet Plans (
+              {plans.filter((p) => p.athlete_id === selectedAthleteId).length})
             </h3>
             <div className="space-y-2">
               {plans
@@ -617,22 +871,40 @@ export default function AdminDietPage() {
                         Budget: {formatCurrencyINR(p.daily_budget_inr)}/day
                       </p>
                     </div>
-                    <Badge variant={p.status === "APPROVED" ? "lime" : "default"}>
-                      {p.status}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        className="py-1 px-2.5 text-xs"
+                        onClick={() => loadSavedPlanIntoBuilder(p)}
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        Edit
+                      </Button>
+                      {p.status !== "APPROVED" && (
+                        <Button
+                          className="py-1 px-2.5 text-xs"
+                          onClick={() => approveExistingPlan(p.id)}
+                        >
+                          Approve
+                        </Button>
+                      )}
+                      <Badge variant={p.status === "APPROVED" ? "lime" : "default"}>
+                        {p.status}
+                      </Badge>
+                    </div>
                   </div>
                 ))}
             </div>
           </Card>
         </div>
 
-        {/* Searchable Tamil Nadu Food Database */}
+        {/* Searchable South Indian Food Database */}
         <div className="lg:col-span-5">
           <Card className="sticky top-6">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <Utensils className="w-4 h-4 text-[#C6FF45]" />
-                Tamil Nadu Food Database
+                South Indian Food DB ({filteredFoods.length})
               </h3>
               <Select
                 value={activeMealSlot}
@@ -641,74 +913,93 @@ export default function AdminDietPage() {
                 }
                 className="py-1.5 text-xs"
               >
-                {MEAL_CATEGORIES.map((c) => (
+                {SIX_MEAL_CATEGORIES.map((c) => (
                   <option key={c.key} value={c.key}>
-                    Add to: {c.label}
+                    {c.label}
                   </option>
                 ))}
               </Select>
             </div>
 
-            <div className="relative mb-3">
+            <div className="relative mb-2">
               <Search className="w-4 h-4 text-[#90949E] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={foodSearch}
                 onChange={(e) => setFoodSearch(e.target.value)}
-                placeholder="Search Idli, Dosa, Ragi, Sundal, Egg, Chicken..."
+                placeholder="Search Idli, Dosa, Pongal, Rice, Biryani, Corn..."
                 className="w-full rounded-xl border border-[#272B32] bg-[#191C22] pl-9 pr-3 py-2 text-xs text-white placeholder:text-[#5E636E] focus:border-[#C6FF45] focus:outline-none"
               />
             </div>
 
-            <div className="max-h-[540px] overflow-y-auto space-y-2 pr-1">
-              {filteredFoods.map((food) => (
-                <div
-                  key={food.id}
-                  className="flex items-center justify-between rounded-xl border border-[#272B32] bg-[#191C22] p-3 hover:border-[#3A404A]"
-                >
-                  <div className="min-w-0 pr-2">
-                    <p className="text-xs font-semibold text-white truncate">
-                      {food.name}{" "}
-                      {food.local_name_tamil && (
-                        <span className="text-[#90949E] font-normal">
-                          ({food.local_name_tamil})
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-[11px] text-[#90949E] mt-0.5">
-                      {food.serving_size} &bull; {food.food_nutrition?.calories_kcal ?? 0} kcal &bull; P:{food.food_nutrition?.protein_g ?? 0}g
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <Badge className="text-[10px] py-0">
-                        {food.food_type}
-                      </Badge>
-                      <span className="text-[11px] text-[#C6FF45] font-medium">
-                        {formatCurrencyINR(food.approx_cost_inr)}
-                      </span>
-                      {food.is_estimate && (
-                        <span className="text-[10px] text-amber-400">Est.</span>
-                      )}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => addFoodToMeal(food)}
-                    className="px-2.5 py-1.5 text-xs shrink-0"
+            <label className="flex items-center gap-2 text-xs text-[#90949E] mb-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filterByActiveMeal}
+                onChange={(e) => setFilterByActiveMeal(e.target.checked)}
+                className="accent-[#C6FF45]"
+              />
+              Filter foods for{" "}
+              {SIX_MEAL_CATEGORIES.find((c) => c.key === activeMealSlot)?.label}
+            </label>
+
+            <div className="max-h-[560px] overflow-y-auto space-y-2 pr-1">
+              {filteredFoods.map((food) => {
+                const weightG = food.serving_weight_g || 100;
+                return (
+                  <div
+                    key={food.id}
+                    className="flex items-center justify-between rounded-xl border border-[#272B32] bg-[#191C22] p-3 hover:border-[#3A404A]"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              ))}
+                    <div className="flex items-center gap-3 min-w-0 pr-2">
+                      <div className="w-9 h-9 rounded-lg bg-[#121419] border border-[#272B32] flex items-center justify-center shrink-0 text-[10px] font-bold text-[#C6FF45]">
+                        {food.food_type === "NON_VEG"
+                          ? "NV"
+                          : food.food_type === "EGG"
+                            ? "EGG"
+                            : "VEG"}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white truncate">
+                          {food.name}{" "}
+                          {food.local_name_tamil && (
+                            <span className="text-[#90949E] font-normal">
+                              ({food.local_name_tamil})
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-[#90949E] mt-0.5">
+                          {weightG}g
+                          {food.piece_weight_g
+                            ? ` (${food.piece_weight_g}g/pc)`
+                            : ""}{" "}
+                          &bull; {food.food_nutrition?.calories_kcal ?? 0} kcal
+                          &bull; P:{food.food_nutrition?.protein_g ?? 0}g C:
+                          {food.food_nutrition?.carbs_g ?? 0}g F:
+                          {food.food_nutrition?.fat_g ?? 0}g
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => addFoodToMeal(food)}
+                      className="px-2.5 py-1.5 text-xs shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           </Card>
         </div>
       </div>
 
-      {/* Custom Food Modal */}
+      {/* Custom Regional Food Modal */}
       <Modal
         open={customFoodModal}
         onClose={() => setCustomFoodModal(false)}
-        title="Add Custom Local Food"
+        title="Add Regional South Indian Food"
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleCreateCustomFood} className="space-y-3">
@@ -716,7 +1007,9 @@ export default function AdminDietPage() {
             label="Food Name *"
             required
             value={customFood.name}
-            onChange={(e) => setCustomFood({ ...customFood, name: e.target.value })}
+            onChange={(e) =>
+              setCustomFood({ ...customFood, name: e.target.value })
+            }
           />
           <Input
             label="Tamil Name (Optional)"
@@ -727,20 +1020,21 @@ export default function AdminDietPage() {
           />
           <div className="grid grid-cols-2 gap-3">
             <Select
-              label="Category"
+              label="Meal Category"
               value={customFood.category}
               onChange={(e) =>
                 setCustomFood({ ...customFood, category: e.target.value })
               }
             >
               <option value="BREAKFAST">Breakfast</option>
+              <option value="MID_MORNING">Mid-Morning</option>
               <option value="LUNCH">Lunch</option>
+              <option value="EVENING_SNACK">Evening Snack</option>
+              <option value="PRE_WORKOUT">Pre-Workout</option>
               <option value="DINNER">Dinner</option>
-              <option value="SNACK">Snack</option>
-              <option value="PROTEIN">Protein</option>
             </Select>
             <Select
-              label="Type"
+              label="Food Type"
               value={customFood.food_type}
               onChange={(e) =>
                 setCustomFood({ ...customFood, food_type: e.target.value })
@@ -751,18 +1045,23 @@ export default function AdminDietPage() {
               <option value="NON_VEG">Non-Vegetarian</option>
             </Select>
             <Input
-              label="Serving Size"
-              value={customFood.serving_size}
+              label="Serving Weight (g) *"
+              type="number"
+              required
+              value={customFood.serving_weight_g}
               onChange={(e) =>
-                setCustomFood({ ...customFood, serving_size: e.target.value })
+                setCustomFood({
+                  ...customFood,
+                  serving_weight_g: e.target.value,
+                })
               }
             />
             <Input
-              label="Cost (INR)"
+              label="Weight per Piece (g, optional)"
               type="number"
-              value={customFood.approx_cost_inr}
+              value={customFood.piece_weight_g}
               onChange={(e) =>
-                setCustomFood({ ...customFood, approx_cost_inr: e.target.value })
+                setCustomFood({ ...customFood, piece_weight_g: e.target.value })
               }
             />
             <Input
@@ -797,6 +1096,17 @@ export default function AdminDietPage() {
                 setCustomFood({ ...customFood, fat_g: e.target.value })
               }
             />
+            <Input
+              label="Cost (INR)"
+              type="number"
+              value={customFood.approx_cost_inr}
+              onChange={(e) =>
+                setCustomFood({
+                  ...customFood,
+                  approx_cost_inr: e.target.value,
+                })
+              }
+            />
           </div>
           <div className="flex justify-end gap-2 pt-3">
             <Button
@@ -810,6 +1120,8 @@ export default function AdminDietPage() {
           </div>
         </form>
       </Modal>
+
+      <AdminAiSettingsPanel />
     </div>
   );
 }

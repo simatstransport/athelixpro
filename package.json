@@ -10,6 +10,7 @@
     "test": "npx tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --skipLibCheck --outDir .tmp-test src/tests/athletix.test.ts && node --test .tmp-test/tests/athletix.test.js"
   },
   "dependencies": {
+    "@google/genai": "^3.10.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/turbopack": "4.3.3",

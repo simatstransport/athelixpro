@@ -95,9 +95,15 @@ export async function POST(request: Request) {
           food_type: body.food_type ?? "VEG",
           contains_dairy: Boolean(body.contains_dairy),
           contains_egg: Boolean(body.contains_egg),
-          serving_size: body.serving_size ?? "1 serving",
-          default_quantity: Number(body.default_quantity ?? 1),
-          default_unit: body.default_unit ?? "serving",
+          serving_size: body.serving_size ?? "100g",
+          serving_weight_g: Number(body.serving_weight_g ?? 100),
+          piece_weight_g: body.piece_weight_g ? Number(body.piece_weight_g) : null,
+          meal_categories:
+            Array.isArray(body.meal_categories) && body.meal_categories.length > 0
+              ? body.meal_categories
+              : [body.category ?? "LUNCH"],
+          default_quantity: Number(body.default_quantity ?? 100),
+          default_unit: body.default_unit ?? "g",
           cooking_method: body.cooking_method ?? "Home-cooked",
           approx_cost_inr: Number(body.approx_cost_inr ?? 20),
           budget_tier: body.budget_tier ?? "ECONOMICAL",
@@ -226,11 +232,12 @@ export async function POST(request: Request) {
       if (createdMeal && Array.isArray(meal.items) && meal.items.length > 0) {
         await ctx.supabase.from("meal_food_items").insert(
           meal.items.map(
-            (
+              (
               it: {
                 foodId?: string;
                 foodName?: string;
                 quantity: number;
+                quantityGrams?: number;
                 unit: string;
                 calories: number;
                 protein: number;
@@ -245,6 +252,7 @@ export async function POST(request: Request) {
               food_id: it.foodId ?? null,
               custom_food_name: it.foodName ?? null,
               quantity: it.quantity,
+              quantity_grams: it.quantityGrams ?? it.quantity,
               unit: it.unit,
               calories_kcal: it.calories,
               protein_g: it.protein,

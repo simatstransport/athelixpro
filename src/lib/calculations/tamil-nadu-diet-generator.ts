@@ -11,7 +11,9 @@ export interface DietPlanItemDraft {
   foodName: string;
   localNameTamil: string;
   quantity: number;
+  quantityGrams: number;
   unit: string;
+  pieceWeightG?: number | null;
   calories: number;
   protein: number;
   carbs: number;
@@ -114,7 +116,9 @@ function toDraftItem(food: FoodItem, multiplier = 1): DietPlanItemDraft {
     foodName: food.name,
     localNameTamil: food.local_name_tamil,
     quantity: qty,
+    quantityGrams: scaled.grams,
     unit: food.default_unit,
+    pieceWeightG: food.piece_weight_g ?? null,
     calories: scaled.calories,
     protein: scaled.protein,
     carbs: scaled.carbs,
@@ -201,16 +205,9 @@ export function generateTamilNaduDietDraft(params: {
 
   const mealSlots: DietMealDraft[] = [
     {
-      mealCategory: "EARLY_MORNING",
-      mealTime: "06:30",
-      sortOrder: 1,
-      instructions: "Warm water + pre-breakfast light fuel if training early.",
-      items: snackItem && snackItem.name.toLowerCase().includes("banana") ? [toDraftItem(snackItem, 1)] : [],
-    },
-    {
       mealCategory: "BREAKFAST",
       mealTime: "08:00",
-      sortOrder: 2,
+      sortOrder: 1,
       instructions: "Home-cooked South Indian breakfast with balanced protein.",
       items: [
         ...(breakfastCarb ? [toDraftItem(breakfastCarb, scaleFactor)] : []),
@@ -220,15 +217,15 @@ export function generateTamilNaduDietDraft(params: {
     {
       mealCategory: "MID_MORNING",
       mealTime: "11:00",
-      sortOrder: 3,
-      instructions: "Hydrate well; light protein/fiber snack.",
+      sortOrder: 2,
+      instructions: "Between breakfast & lunch: light fruit/pulse snack.",
       items: snackItem ? [toDraftItem(snackItem, 1)] : [],
     },
     {
       mealCategory: "LUNCH",
       mealTime: "13:15",
-      sortOrder: 4,
-      instructions: "Portion-controlled rice/millet with dal/sambar and lean protein.",
+      sortOrder: 3,
+      instructions: "Portion-controlled rice/millet with sambar/poriyal and lean protein.",
       items: [
         ...(lunchRice ? [toDraftItem(lunchRice, scaleFactor)] : []),
         ...(lunchSide ? [toDraftItem(lunchSide, 1)] : []),
@@ -238,21 +235,21 @@ export function generateTamilNaduDietDraft(params: {
     {
       mealCategory: "EVENING_SNACK",
       mealTime: "16:30",
-      sortOrder: 5,
+      sortOrder: 4,
       instructions: "Affordable Tamil Nadu pulse/nut snack for steady energy.",
       items: snackItem ? [toDraftItem(snackItem, 1)] : [],
     },
     {
-      mealCategory: "POST_WORKOUT",
-      mealTime: "18:45",
-      sortOrder: 6,
-      instructions: "Fast-digesting protein within 45 minutes post-training.",
+      mealCategory: "PRE_WORKOUT",
+      mealTime: "17:30",
+      sortOrder: 5,
+      instructions: "Easily digestible carbs 45-60 min before training.",
       items: postWorkoutProtein ? [toDraftItem(postWorkoutProtein, 1)] : [],
     },
     {
       mealCategory: "DINNER",
       mealTime: "20:30",
-      sortOrder: 7,
+      sortOrder: 6,
       instructions: "Light, easily digestible dinner at least 90 min before sleep.",
       items: [
         ...(dinnerBase ? [toDraftItem(dinnerBase, 1)] : []),

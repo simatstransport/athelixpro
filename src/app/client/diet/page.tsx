@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Droplets, Utensils } from "lucide-react";
 import { Card, Button, Badge, EmptyState } from "@/components/shared/ui";
+import { AiDietAssistant } from "@/components/diet/AiDietAssistant";
 
 interface MealFoodItem {
   id: string;
   custom_food_name: string | null;
   quantity: number;
+  quantity_grams: number | null;
   unit: string;
   calories_kcal: number;
   protein_g: number;
@@ -19,9 +21,19 @@ interface Meal {
   id: string;
   meal_category: string;
   meal_time: string;
+  sort_order: number;
   instructions: string;
   meal_food_items: MealFoodItem[];
 }
+
+const MEAL_LABELS: Record<string, string> = {
+  BREAKFAST: "1. Breakfast",
+  MID_MORNING: "2. Mid-Morning Meal",
+  LUNCH: "3. Lunch",
+  EVENING_SNACK: "4. Evening Snacks",
+  PRE_WORKOUT: "5. Pre-Workout Meal",
+  DINNER: "6. Dinner",
+};
 
 export default function ClientDietPage() {
   const [athleteId, setAthleteId] = useState<string | null>(null);
@@ -37,7 +49,9 @@ export default function ClientDietPage() {
       meals: Meal[];
     }[];
   } | null>(null);
-  const [completedMeals, setCompletedMeals] = useState<Record<string, boolean>>({});
+  const [completedMeals, setCompletedMeals] = useState<Record<string, boolean>>(
+    {}
+  );
   const [waterLiters, setWaterLiters] = useState(2.0);
   const [loading, setLoading] = useState(true);
 
@@ -86,7 +100,9 @@ export default function ClientDietPage() {
   }
 
   const version = plan?.diet_plan_versions?.[0];
-  const meals = version?.meals ?? [];
+  const meals = [...(version?.meals ?? [])].sort(
+    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+  );
 
   return (
     <div className="space-y-5">
@@ -94,21 +110,25 @@ export default function ClientDietPage() {
         <div>
           <h1 className="text-xl font-bold tracking-tight">My Daily Diet</h1>
           <p className="text-xs text-[#90949E]">
-            {plan ? plan.title : "Assigned nutrition schedule"}
+            {plan ? plan.title : "Assigned South Indian nutrition schedule"}
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-[#272B32] bg-[#121419] px-3 py-2 text-xs">
           <Droplets className="w-4 h-4 text-sky-400" />
           <span>Water:</span>
           <button
-            onClick={() => setWaterLiters((w) => Math.max(0, Number((w - 0.5).toFixed(1))))}
+            onClick={() =>
+              setWaterLiters((w) => Math.max(0, Number((w - 0.5).toFixed(1))))
+            }
             className="px-1.5 rounded bg-[#191C22] cursor-pointer"
           >
             -
           </button>
           <span className="font-bold text-[#C6FF45]">{waterLiters}L</span>
           <button
-            onClick={() => setWaterLiters((w) => Number((w + 0.5).toFixed(1)))}
+            onClick={() =>
+              setWaterLiters((w) => Number((w + 0.5).toFixed(1)))
+            }
             className="px-1.5 rounded bg-[#191C22] cursor-pointer"
           >
             +
@@ -120,15 +140,15 @@ export default function ClientDietPage() {
         <EmptyState
           icon={Utensils}
           title="No approved diet plan yet"
-          description="Your coach is preparing your personalized Tamil Nadu meal plan."
+          description="Your coach is preparing your personalized South Indian meal plan."
         />
       ) : (
         <>
           <Card className="grid grid-cols-4 gap-2 text-center">
             <div>
-              <p className="text-[11px] text-[#90949E]">Calories</p>
+              <p className="text-[11px] text-[#90949E]">Daily Target</p>
               <p className="text-base font-bold text-[#C6FF45]">
-                {version.target_calories}
+                {version.target_calories} kcal
               </p>
             </div>
             <div>
@@ -148,6 +168,11 @@ export default function ClientDietPage() {
           <div className="space-y-3">
             {meals.map((meal) => {
               const done = Boolean(completedMeals[meal.id]);
+              const mealTotalKcal = meal.meal_food_items.reduce(
+                (s, i) => s + Number(i.calories_kcal ?? 0),
+                0
+              );
+
               return (
                 <Card
                   key={meal.id}
@@ -156,9 +181,15 @@ export default function ClientDietPage() {
                   <div className="flex items-center justify-between mb-2">
                     <div>
                       <p className="text-sm font-semibold">
-                        {meal.meal_category.replace(/_/g, " ")}
+                        {MEAL_LABELS[meal.meal_category] ??
+                          meal.meal_category.replace(/_/g, " ")}
                       </p>
-                      <p className="text-xs text-[#90949E]">{meal.meal_time}</p>
+                      <p className="text-xs text-[#90949E]">
+                        {meal.meal_time} &bull;{" "}
+                        <span className="text-[#C6FF45] font-medium">
+                          {Math.round(mealTotalKcal)} kcal total
+                        </span>
+                      </p>
                     </div>
                     {done ? (
                       <Badge variant="lime">
@@ -177,20 +208,28 @@ export default function ClientDietPage() {
                   </div>
 
                   <div className="space-y-1.5 mt-3">
-                    {meal.meal_food_items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between rounded-xl bg-[#191C22] px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-white">
-                          {item.custom_food_name || "Food Item"} (
-                          {item.quantity} {item.unit})
-                        </span>
-                        <span className="text-[#90949E]">
-                          {item.calories_kcal} kcal &bull; P:{item.protein_g}g
-                        </span>
-                      </div>
-                    ))}
+                    {meal.meal_food_items.map((item) => {
+                      const grams = item.quantity_grams ?? item.quantity;
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between rounded-xl bg-[#191C22] px-3 py-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-7 h-7 rounded-lg bg-[#121419] border border-[#272B32] flex items-center justify-center text-[10px] font-bold text-[#C6FF45]">
+                              {grams}g
+                            </span>
+                            <span className="font-medium text-white">
+                              {item.custom_food_name || "Food Item"}
+                            </span>
+                          </div>
+                          <span className="text-[#90949E]">
+                            {item.calories_kcal} kcal &bull; P:{item.protein_g}g
+                            C:{item.carbs_g}g F:{item.fat_g}g
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </Card>
               );
@@ -198,6 +237,8 @@ export default function ClientDietPage() {
           </div>
         </>
       )}
+
+      <AiDietAssistant />
     </div>
   );
 }
