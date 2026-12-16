@@ -13,6 +13,8 @@ export default async function AdminDashboardPage() {
     { data: workoutLogs },
     { data: appointments },
     { data: recentAdherence },
+    { count: foodCount },
+    { count: exerciseCount },
   ] = await Promise.all([
     supabase
       .from("athletes")
@@ -41,6 +43,13 @@ export default async function AdminDashboardPage() {
       .select("id, log_date, meal_category, status")
       .order("log_date", { ascending: false })
       .limit(50),
+    supabase
+      .from("food_database")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true),
+    supabase
+      .from("exercises")
+      .select("id", { count: "exact", head: true }),
   ]);
 
   return (
@@ -51,6 +60,8 @@ export default async function AdminDashboardPage() {
       workoutLogs={workoutLogs ?? []}
       appointments={appointments ?? []}
       recentAdherence={recentAdherence ?? []}
+      foodCount={foodCount ?? 0}
+      exerciseCount={exerciseCount ?? 0}
     />
   );
 }

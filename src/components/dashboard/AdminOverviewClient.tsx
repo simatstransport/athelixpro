@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Users,
   Activity,
@@ -9,6 +10,9 @@ import {
   Dumbbell,
   Calendar,
   TrendingUp,
+  Pill,
+  Plus,
+  ChevronRight,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -57,6 +61,8 @@ interface OverviewProps {
     meal_category: string;
     status: string;
   }[];
+  foodCount: number;
+  exerciseCount: number;
 }
 
 export function AdminOverviewClient({
@@ -66,6 +72,8 @@ export function AdminOverviewClient({
   workoutLogs,
   appointments,
   recentAdherence,
+  foodCount,
+  exerciseCount,
 }: OverviewProps) {
   const [range, setRange] = useState<"7" | "30" | "90" | "custom">("30");
   const [customStart, setCustomStart] = useState("");
@@ -179,6 +187,70 @@ export function AdminOverviewClient({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Quick Actions & Database Readiness */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Link
+          href="/admin/athletes"
+          className="flex items-center justify-between rounded-2xl border border-[#272B32] bg-[#121419] hover:border-[#C6FF45]/50 p-4 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#C6FF45]/15 text-[#C6FF45] flex items-center justify-center">
+              <Plus className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white">Athletes</p>
+              <p className="text-xs text-[#90949E]">Add or manage roster</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#90949E]" />
+        </Link>
+        <Link
+          href="/admin/diet"
+          className="flex items-center justify-between rounded-2xl border border-[#272B32] bg-[#121419] hover:border-[#C6FF45]/50 p-4 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#C6FF45]/15 text-[#C6FF45] flex items-center justify-center">
+              <Utensils className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white">TN Diet Engine</p>
+              <p className="text-xs text-[#90949E]">{foodCount} local foods</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#90949E]" />
+        </Link>
+        <Link
+          href="/admin/workouts"
+          className="flex items-center justify-between rounded-2xl border border-[#272B32] bg-[#121419] hover:border-[#C6FF45]/50 p-4 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#C6FF45]/15 text-[#C6FF45] flex items-center justify-center">
+              <Dumbbell className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white">Workouts</p>
+              <p className="text-xs text-[#90949E]">{exerciseCount} exercises</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#90949E]" />
+        </Link>
+        <Link
+          href="/admin/medicine-tracker"
+          className="flex items-center justify-between rounded-2xl border border-[#272B32] bg-[#121419] hover:border-[#C6FF45]/50 p-4 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#C6FF45]/15 text-[#C6FF45] flex items-center justify-center">
+              <Pill className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white">Medicine</p>
+              <p className="text-xs text-[#90949E]">Calendar &amp; reports</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#90949E]" />
+        </Link>
       </div>
 
       {/* KPI Cards */}
@@ -309,6 +381,49 @@ export function AdminOverviewClient({
           </div>
         </Card>
       </div>
+
+      {/* Active Athlete Roster */}
+      <Card>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-base font-semibold">
+            Athlete Roster ({activeAthletes.length})
+          </h3>
+          <Link
+            href="/admin/athletes"
+            className="text-xs font-semibold text-[#C6FF45] hover:underline"
+          >
+            Manage All
+          </Link>
+        </div>
+        {activeAthletes.length === 0 ? (
+          <p className="text-sm text-[#90949E]">
+            No athletes registered yet. Add an athlete or have an athlete sign
+            in with Google to appear here automatically.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {activeAthletes.slice(0, 6).map((a) => (
+              <Link
+                key={a.id}
+                href={`/admin/athletes/${a.id}`}
+                className="flex items-center justify-between rounded-xl border border-[#272B32] bg-[#191C22] px-4 py-3 hover:border-[#C6FF45]/50 transition-colors"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    {a.full_name}
+                  </p>
+                  <p className="text-xs text-[#90949E]">
+                    {a.fitness_goal.replace(/_/g, " ")}
+                  </p>
+                </div>
+                <Badge variant="lime">
+                  {a.current_weight_kg ? `${a.current_weight_kg} kg` : "New"}
+                </Badge>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Upcoming Appointments & Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
 
 const ADMIN_ROLES: UserRole[] = [
@@ -50,6 +50,51 @@ export async function GET(request: Request) {
   }
 
   const role = (profile?.role as UserRole | undefined) ?? "ATHLETE";
+
+  // Ensure every ATHLETE user has a linked record in `public.athletes` so they appear in Admin
+  if (role === "ATHLETE") {
+    try {
+      const adminClient = createServiceRoleClient();
+      const { data: existingByProfile } = await adminClient
+        .from("athletes")
+        .select("id")
+        .eq("profile_id", data.user.id)
+        .maybeSingle();
+
+      if (!existingByProfile) {
+        const userEmail = data.user.email ?? "";
+        const { data: unlinkedByEmail } = userEmail
+          ? await adminClient
+              .from("athletes")
+              .select("id")
+              .eq("contact_email", userEmail)
+              .is("profile_id", null)
+              .maybeSingle()
+          : { data: null };
+
+        if (unlinkedByEmail) {
+          await adminClient
+            .from("athletes")
+            .update({ profile_id: data.user.id })
+            .eq("id", unlinkedByEmail.id);
+        } else {
+          const displayName =
+            (data.user.user_metadata?.full_name as string | undefined) ||
+            (data.user.user_metadata?.name as string | undefined) ||
+            userEmail.split("@")[0] ||
+            "New Athlete";
+
+          await adminClient.from("athletes").insert({
+            profile_id: data.user.id,
+            full_name: displayName,
+            contact_email: userEmail,
+          });
+        }
+      }
+    } catch {
+      // Non-blocking: login continues even if service role is unavailable
+    }
+  }
 
   await supabase.from("audit_logs").insert({
     actor_profile_id: data.user.id,

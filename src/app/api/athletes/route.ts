@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { createServiceRoleClient } from "@/lib/supabase/server";
 import {
   AuthorizationError,
   logAuditEvent,
@@ -56,6 +57,44 @@ const createAthleteSchema = z.object({
 export async function GET() {
   try {
     const ctx = await requireUser();
+
+    // Auto-sync any ATHLETE profiles that signed in via Google before having an athlete row
+    if (ctx.profile.role === "SUPER_ADMIN") {
+      try {
+        const adminClient = createServiceRoleClient();
+        const [{ data: athleteProfiles }, { data: existingAthletes }] =
+          await Promise.all([
+            adminClient
+              .from("profiles")
+              .select("id, email, full_name")
+              .eq("role", "ATHLETE")
+              .eq("is_active", true),
+            adminClient.from("athletes").select("profile_id"),
+          ]);
+
+        const linkedIds = new Set(
+          (existingAthletes ?? [])
+            .map((a) => a.profile_id)
+            .filter(Boolean)
+        );
+        const missing = (athleteProfiles ?? []).filter(
+          (p) => !linkedIds.has(p.id)
+        );
+
+        if (missing.length > 0) {
+          await adminClient.from("athletes").insert(
+            missing.map((p) => ({
+              profile_id: p.id,
+              full_name: p.full_name || p.email.split("@")[0] || "Athlete",
+              contact_email: p.email,
+            }))
+          );
+        }
+      } catch {
+        // Ignore if service role unavailable
+      }
+    }
+
     const { data, error } = await ctx.supabase
       .from("athletes")
       .select("*")
