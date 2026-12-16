@@ -86,11 +86,11 @@ export default async function AthleteDetailPage({
           </Link>
           {canViewMedicalLink && (
             <Link
-              href={`/admin/medical?athleteId=${athlete.id}`}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 font-medium text-xs px-4 py-2"
+              href={`/admin/medicine-tracker?athleteId=${athlete.id}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#C6FF45]/30 bg-[#C6FF45]/10 text-[#C6FF45] font-medium text-xs px-4 py-2"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              Medical (Restricted)
+              Medicine Tracker
             </Link>
           )}
         </div>

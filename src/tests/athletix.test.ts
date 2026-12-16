@@ -13,6 +13,11 @@ import {
   filterExercisesSafely,
   generateWorkoutDraft,
 } from "../lib/calculations/workout-generator";
+import {
+  computeWeeklyMedicineReport,
+  getMondayToSundayBounds,
+  getPreviousCompletedWeekBounds,
+} from "../lib/calculations/medicine-report";
 import type { Exercise, FoodItem } from "../types/database";
 
 const SAMPLE_FOODS: FoodItem[] = [
@@ -253,4 +258,61 @@ test("Workout Generator screens out exercises conflicting with recorded knee inj
 
   assert.equal(draft.requiresInjuryReview, true);
   assert.equal(draft.days.length, 7);
+});
+
+test("Medicine Tracker: Monday-to-Sunday bounds and weekly adherence calculation", () => {
+  // 2026-12-16 is a Wednesday -> week is Mon 2026-12-14 to Sun 2026-12-20
+  const bounds = getMondayToSundayBounds("2026-12-16");
+  assert.equal(bounds.weekStartDate, "2026-12-14");
+  assert.equal(bounds.weekEndDate, "2026-12-20");
+
+  const prev = getPreviousCompletedWeekBounds("2026-12-16");
+  assert.equal(prev.weekStartDate, "2026-12-07");
+  assert.equal(prev.weekEndDate, "2026-12-13");
+
+  const report = computeWeeklyMedicineReport("2026-12-16", [
+    {
+      id: "m1",
+      athlete_id: "a1",
+      intake_date: "2026-12-14",
+      intake_time: "09:00",
+      status: "TAKEN",
+      notes: "",
+      admin_id: "u1",
+    },
+    {
+      id: "m2",
+      athlete_id: "a1",
+      intake_date: "2026-12-15",
+      intake_time: "09:00",
+      status: "TAKEN",
+      notes: "",
+      admin_id: "u1",
+    },
+    {
+      id: "m3",
+      athlete_id: "a1",
+      intake_date: "2026-12-16",
+      intake_time: "09:00",
+      status: "MISSED",
+      notes: "",
+      admin_id: "u1",
+    },
+    {
+      id: "m4",
+      athlete_id: "a1",
+      intake_date: "2026-12-17",
+      intake_time: "09:00",
+      status: "PENDING",
+      notes: "",
+      admin_id: "u1",
+    },
+  ]);
+
+  assert.equal(report.totalIntakeDays, 4);
+  assert.equal(report.takenCount, 2);
+  assert.equal(report.missedCount, 1);
+  assert.equal(report.pendingCount, 1);
+  assert.equal(report.adherencePct, 50);
+  assert.equal(report.dailyHistory.length, 7);
 });

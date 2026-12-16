@@ -12,7 +12,7 @@ import {
   Dumbbell,
   Calendar,
   FileBarChart,
-  ShieldAlert,
+  Pill,
   Settings,
   LogOut,
   Menu,
@@ -32,10 +32,9 @@ const NAV_ITEMS = [
   { href: "/admin/calendar", label: "Calendar", icon: Calendar },
   { href: "/admin/reports", label: "Reports", icon: FileBarChart },
   {
-    href: "/admin/medical",
-    label: "Medical Records",
-    icon: ShieldAlert,
-    restricted: true,
+    href: "/admin/medicine-tracker",
+    label: "Medicine Tracker",
+    icon: Pill,
   },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
@@ -101,9 +100,6 @@ export function AdminShell({
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span className="flex-1">{item.label}</span>
-              {item.restricted && !active && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              )}
             </Link>
           );
         })}
