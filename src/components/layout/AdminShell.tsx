@@ -128,9 +128,12 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#08090B] text-white flex">
+    <div className="min-h-screen bg-transparent text-white flex relative overflow-x-hidden">
+      {/* Cinematic Ambient Studio Glow */}
+      <div className="pointer-events-none fixed -top-32 left-48 w-[520px] h-[400px] rounded-full bg-[#C6FF45]/[0.06] blur-[150px] z-0" />
+      <div className="pointer-events-none fixed bottom-0 right-0 w-[420px] h-[360px] rounded-full bg-white/[0.025] blur-[140px] z-0" />
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen z-20">
         {sidebarContent}
       </aside>
 

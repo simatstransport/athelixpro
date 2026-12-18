@@ -228,7 +228,8 @@ export function ClientBentoDashboard({
         </div>
 
         {/* Right Column: Weekly Highlights Hero Card with Athlete Portrait */}
-        <div className="lg:col-span-5 rounded-3xl border border-[#272B32] bg-gradient-to-br from-[#121419] via-[#121419] to-[#1a220e] p-5 relative overflow-hidden flex flex-col justify-between min-h-[250px]">
+        <div className="lg:col-span-5 rounded-3xl border border-[#272B32] bg-gradient-to-br from-[#121419] via-[#121419] to-[#1e290d] p-5 relative overflow-hidden flex flex-col justify-between min-h-[250px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="pointer-events-none absolute -right-10 -top-10 w-64 h-64 rounded-full bg-[#C6FF45]/20 blur-[70px]" />
           <div className="relative z-10 max-w-[58%] space-y-3">
             <span className="text-sm font-semibold text-white block">
               Weekly Highlights

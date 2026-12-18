@@ -44,8 +44,11 @@ export function ClientShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#08090B] text-white flex flex-col pb-20 md:pb-6">
-      <header className="h-14 border-b border-[#272B32] bg-[#08090B]/95 backdrop-blur px-4 md:px-8 flex items-center justify-between sticky top-0 z-30">
+    <div className="min-h-screen bg-transparent text-white flex flex-col pb-20 md:pb-6 relative overflow-x-hidden">
+      {/* Cinematic Ambient Studio Glow */}
+      <div className="pointer-events-none fixed -top-32 -left-32 w-[460px] h-[460px] rounded-full bg-[#C6FF45]/[0.07] blur-[140px] z-0" />
+      <div className="pointer-events-none fixed bottom-0 right-0 w-[420px] h-[360px] rounded-full bg-[#C6FF45]/[0.03] blur-[150px] z-0" />
+      <header className="h-14 border-b border-[#272B32]/80 bg-[#08090B]/80 backdrop-blur-xl px-4 md:px-8 flex items-center justify-between sticky top-0 z-30">
         <Link href="/client/dashboard" className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-[#C6FF45] text-[#08090B] flex items-center justify-center">
             <Activity className="w-4 h-4 stroke-[2.5]" />
